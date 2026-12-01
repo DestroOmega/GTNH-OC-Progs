@@ -1,0 +1,4 @@
+# Store text files with LF so the SHA-256 hashes in manifest.lua match what
+# GitHub serves to Asgard, whatever editor or OS made the change.
+* text=auto eol=lf
+*.7z binary

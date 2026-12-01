@@ -1,0 +1,117 @@
+{
+  "_about": "Package definitions for tools/release.py. Written by Claude (Opus 5.5, Anthropic), directed by DestroOmega. src = path in this repo, dst = path on the OC computer. kind: program (run by 'bifrost run'), service (OpenOS rc daemon), lib.",
+
+  "bifrost": {
+    "kind": "lib",
+    "files": [
+      { "src": "Bifrost/bifrost.lua",            "dst": "/usr/bin/bifrost.lua" },
+      { "src": "Bifrost/lib/bifrost/sha256.lua", "dst": "/usr/lib/bifrost/sha256.lua" },
+      { "src": "Bifrost/lib/bifrost/util.lua",   "dst": "/usr/lib/bifrost/util.lua" },
+      { "src": "Bifrost/lib/bifrost/proto.lua",  "dst": "/usr/lib/bifrost/proto.lua" },
+      { "src": "Bifrost/lib/bifrost/core.lua",   "dst": "/usr/lib/bifrost/core.lua" },
+      { "src": "Bifrost/lib/bifrost/hook.lua",   "dst": "/usr/lib/bifrost/hook.lua" },
+      { "src": "Bifrost/lib/bifrost/cli.lua",    "dst": "/usr/lib/bifrost/cli.lua" }
+    ]
+  },
+
+  "asgard": {
+    "kind": "service",
+    "service": "asgard",
+    "needs": ["bifrost"],
+    "files": [
+      { "src": "Asgard/asgard_rc.lua",         "dst": "/etc/rc.d/asgard.lua" },
+      { "src": "Asgard/lib/asgard/server.lua", "dst": "/usr/lib/asgard/server.lua" }
+    ],
+    "cfgTemplate": {
+      "file": "/etc/asgard/asgard.cfg",
+      "text": "# Asgard update server\nurl=https://raw.githubusercontent.com/DestroOmega/GTNH-OC-Progs/main/\npoll_s=1800\nhorn_s=600\n"
+    }
+  },
+
+  "colossus": {
+    "kind": "program",
+    "needs": ["bifrost"],
+    "entry": "/usr/bin/colossus",
+    "launch": ["colossus"],
+    "files": [
+      { "src": "Colossus/colossus.lua",     "dst": "/usr/bin/colossus" },
+      { "src": "Colossus/shared.lua",       "dst": "/usr/lib/colossus/shared.lua" },
+      { "src": "Colossus/control.lua",      "dst": "/usr/lib/colossus/control.lua" },
+      { "src": "Colossus/comms.lua",        "dst": "/usr/lib/colossus/comms.lua" },
+      { "src": "Colossus/stats.lua",        "dst": "/usr/lib/colossus/stats.lua" },
+      { "src": "Colossus/ui/init.lua",      "dst": "/usr/lib/colossus/ui/init.lua" },
+      { "src": "Colossus/ui/nodes.lua",     "dst": "/usr/lib/colossus/ui/nodes.lua" },
+      { "src": "Colossus/ui/status.lua",    "dst": "/usr/lib/colossus/ui/status.lua" },
+      { "src": "Colossus/ui/config.lua",    "dst": "/usr/lib/colossus/ui/config.lua" },
+      { "src": "Colossus/ui/stats_tab.lua", "dst": "/usr/lib/colossus/ui/stats_tab.lua" },
+      { "src": "Colossus/ui/log.lua",       "dst": "/usr/lib/colossus/ui/log.lua" }
+    ]
+  },
+
+  "skala": {
+    "kind": "program",
+    "needs": ["bifrost"],
+    "entry": "/usr/bin/skala.lua",
+    "launch": ["skala"],
+    "legacy": ["/usr/lib/skala/controller.lua"],
+    "nodecfg": {
+      "file": "/etc/skala/node.cfg",
+      "keys": ["NODE_ID", "REACTOR", "TANK_TYPE", "NET_ENABLED",
+               "HEAT_WARN_F", "HEAT_SCRAM_F", "COOL_WARN_L", "COOL_SCRAM_L",
+               "WATER_WARN_L", "WATER_SCRAM_L", "BLADE_WARN", "BLADE_CRIT"]
+    },
+    "files": [
+      { "src": "Skala/skala.lua",      "dst": "/usr/bin/skala.lua" },
+      { "src": "Skala/shared.lua",     "dst": "/usr/lib/skala/shared.lua" },
+      { "src": "Skala/controller.lua", "dst": "/usr/lib/skala/controller.lua" },
+      { "src": "Skala/ui.lua",         "dst": "/usr/lib/skala/ui.lua" }
+    ]
+  },
+
+  "vulcan": {
+    "kind": "program",
+    "needs": ["bifrost"],
+    "entry": "/usr/bin/vulcan.lua",
+    "launch": ["vulcan"],
+    "legacy": ["/usr/bin/vulcan.lua"],
+    "nodecfg": {
+      "file": "/etc/vulcan/node.cfg",
+      "keys": ["NODE_ID", "REACTOR", "DEHP_NAME", "TANK_TYPE", "TANK_WATER", "TANK_COOL",
+               "NET_ENABLED", "HEADLESS", "OVERHEAT_SCRAM_L",
+               "COOL_WARN_L", "COOL_SCRAM_L", "WATER_WARN_L", "WATER_SCRAM_L"]
+    },
+    "files": [
+      { "src": "Vulcan/vulcan.lua", "dst": "/usr/bin/vulcan.lua" }
+    ]
+  },
+
+  "prometheus": {
+    "kind": "program",
+    "needs": ["bifrost"],
+    "entry": "/usr/bin/prometheus.lua",
+    "launch": ["reactor", "prometheus"],
+    "legacy": ["/home/reactor.lua", "/usr/bin/reactor.lua"],
+    "nodecfg": {
+      "file": "/etc/prometheus/node.cfg",
+      "keys": ["NODE_ID", "HELLO_S", "TICK_S", "HEAT_SCRAM_F", "HEAT_WARN_F", "REACTOR_ADDR"]
+    },
+    "files": [
+      { "src": "Prometheus/reactor.lua", "dst": "/usr/bin/prometheus.lua" }
+    ]
+  },
+
+  "icarus": {
+    "kind": "program",
+    "needs": ["bifrost"],
+    "entry": "/usr/bin/icarus.lua",
+    "launch": ["lce", "icarus"],
+    "legacy": ["/home/lce.lua", "/usr/bin/lce.lua"],
+    "nodecfg": {
+      "file": "/etc/icarus/node.cfg",
+      "keys": ["NODE_ID", "HELLO_S", "TICK_S"]
+    },
+    "files": [
+      { "src": "Icarus/lce.lua", "dst": "/usr/bin/icarus.lua" }
+    ]
+  }
+}

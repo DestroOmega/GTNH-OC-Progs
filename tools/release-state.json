@@ -1,0 +1,33 @@
+{
+  "packages": {
+    "asgard": {
+      "digest": "d852242c30ab8ff9d28a561e4de046ec7f6291a803e6bd57177666eed7b2e982",
+      "ver": 1
+    },
+    "bifrost": {
+      "digest": "051135c6ea5247b2fc746edd492b474cc2ef0db910613de7ba490a65fb59a150",
+      "ver": 1
+    },
+    "colossus": {
+      "digest": "9c316dce5e96232f0b3cfa2956838c115514bee0b9bbb09005b455b36647c33f",
+      "ver": 1
+    },
+    "icarus": {
+      "digest": "ef9f53154c0dfab94d50a9593d09375dfda34d28db161f755e45e8c3a2665ad7",
+      "ver": 1
+    },
+    "prometheus": {
+      "digest": "cc94aed2c43cdf75eecdbdfb7051d2cdd077335fe436ffdf8b7a3c5bd70071d9",
+      "ver": 1
+    },
+    "skala": {
+      "digest": "5d1fec43b071ea6b1a547068b380bef37ad23089909569d4099e7276534a99fa",
+      "ver": 1
+    },
+    "vulcan": {
+      "digest": "89a92b3a6cc6d6a2aefba791988d354234ff5a2df9fdbef934b72d54116e6437",
+      "ver": 1
+    }
+  },
+  "release": 1
+}

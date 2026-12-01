@@ -1,0 +1,696 @@
+-- ============================================================
+-- control.lua  —  COLOSSUS v2.2
+-- Auto control, supercap polling, alert management.
+-- Runs as a detached thread. Sets shared.ready when online.
+-- Written by Claude (Anthropic), directed by DestroOmega. See CHANGELOG.md.
+-- ============================================================
+
+local component = require("component")
+local computer  = require("computer")
+local event     = require("event")
+local os        = require("os")
+
+local LIB = "/usr/lib/colossus/"
+do  -- append once: re-appending on every launch grew package.path until reboot
+  local add = ";" .. LIB .. "?.lua"
+  if not package.path:find(add, 1, true) then package.path = package.path .. add end
+end
+local shared = require("shared")
+
+-- Bifrost (auto-updates). Inactive unless Colossus was started with
+-- `bifrost run colossus`.
+local hook do
+  local okH, h = pcall(require, "bifrost.hook")
+  hook = (okH and type(h) == "table" and h.active) and h or nil
+end
+local UPDATE_PORT = 1338
+
+-- ============================================================
+--  CONFIGURATION
+-- ============================================================
+local CFG = {
+  SUPERCAP_ENABLED  = true,
+  DEFAULT_CAP_ON    = 0.40,
+  DEFAULT_CAP_OFF   = 0.80,
+  BACKUP_CAP_EMERGENCY = 0.05,  -- immediate backup start below this
+  TICK_S            = 1.0,
+  CMD_COOLDOWN      = 10,       -- min seconds between auto commands per node
+  EMERGENCY_COOLDOWN = 3,       -- same, for emergency backup starts
+  NET_WARN_EU       = -50000,   -- alert if net below this
+  CAP_LOW_PCT       = 0.10,     -- alert if supercap below 10%
+  -- Debounce timers (real seconds via computer.uptime())
+  PEAK_START_DELAY  = 30,  -- seconds of net-neg before starting peaking
+  PEAK_STOP_DELAY   = 30,  -- seconds of net-pos/covered before stopping peaking
+  PEAK_SPOOL_S      = 90,  -- spool-up grace: ignore net-neg for backup this long after peaking starts
+  BACKUP_START_DELAY= 30,  -- seconds of peaking+net-neg (post-spool) before starting backup
+  BACKUP_STOP_DELAY = 30,  -- seconds stable before stopping backup
+}
+
+-- ============================================================
+--  UTILITIES
+-- ============================================================
+local function addLog(msg, level)
+  local log = shared.log
+  if not log then return end
+  table.insert(log, 1, {t=computer.uptime(), msg=msg, level=level or "INFO"})
+  while #log > (shared.maxLog or 200) do table.remove(log) end
+end
+
+-- ============================================================
+--  SUPERCAP AUTO-DETECTION
+-- ============================================================
+local supercaps    = {}  -- list of proxies
+local lastCapCount = -1  -- track changes so we don't spam the log
+
+local function findSupercaps()
+  supercaps = {}
+  for addr, ctype in component.list() do
+    if ctype == "gt_machine" then
+      local ok, p = pcall(component.proxy, addr)
+      if ok and p then
+        local name = ""
+        pcall(function() name = p.getName() end)
+        if name == "multimachine.supercapacitor" then
+          table.insert(supercaps, p)
+        end
+      end
+    end
+  end
+  -- Only log when the count changes (avoids spamming on every 60s rescan)
+  if #supercaps ~= lastCapCount then
+    lastCapCount = #supercaps
+    if #supercaps > 0 then
+      addLog(("Found %d supercapacitor(s)"):format(#supercaps), "INFO")
+    else
+      addLog("No supercapacitors found", "WARN")
+    end
+  end
+end
+
+-- ============================================================
+--  COLOR CODE STRIPPING
+-- ============================================================
+local function stripColor(s)
+  -- "§" is two bytes in UTF-8; inside a [class] it matched one byte + the
+  -- next byte, leaving the color-code char behind (digit codes like §6
+  -- then merged into numbers). Match the full "§" literal instead.
+  return (s:gsub("§.", ""):gsub("%$.", ""))
+end
+
+-- ============================================================
+--  SUPERCAP SENSOR PARSING
+-- ============================================================
+local function parseSensorNumber(lines, keyword)
+  local kl = keyword:lower()
+  for _, line in ipairs(lines) do
+    local clean = stripColor(line)
+    if clean:lower():find(kl, 1, true) then
+      -- Take FIRST number on the line — last would catch "last 5 seconds"
+      for tok in clean:gmatch("[%d,%.]+") do
+        local n = tonumber((tok:gsub(",","")))
+        if n then return n end
+      end
+    end
+  end
+  return nil
+end
+
+local function parseTimeString(lines)
+  for _, line in ipairs(lines) do
+    local clean = stripColor(line)
+    local tofull = clean:match("Time to Full:%s*(.+)")
+    if tofull then return "Full: " .. tofull:gsub("%s+$","") end
+    local toempty = clean:match("Time to Empty:%s*(.+)")
+    if toempty then return "Empty: " .. toempty:gsub("%s+$","") end
+  end
+  return nil
+end
+
+local function parseMaintenance(lines)
+  for _, line in ipairs(lines) do
+    local clean = stripColor(line)
+    if clean:find("Maintenance Status", 1, true) then
+      return not clean:find("Working perfectly", 1, true)
+    end
+  end
+  return false
+end
+
+-- ============================================================
+--  SUPERCAP COLLECTION
+-- ============================================================
+local function collectCap()
+  local d = shared.cap
+
+  if not CFG.SUPERCAP_ENABLED or #supercaps == 0 then
+    d.online = false
+    return
+  end
+
+  local totalStored, totalCap = 0, 0
+  local totalIn, totalOut = 0, 0
+  local passiveLoss = 0
+  local timeStr = nil
+  local needsMaint = false
+  -- rawCap tracks capacity before the max(cap,1) floor so we can tell
+  -- whether sensors actually returned useful data.
+  local rawCap = 0
+
+  for _, sc in ipairs(supercaps) do
+    local stored, cap, inn, out = 0, 0, 0, 0
+
+    -- Primary: parse sensor info for accurate current values
+    local ok, info = pcall(sc.getSensorInformation)
+    if ok and type(info) == "table" then
+      stored = parseSensorNumber(info, "EU Stored:") or stored
+      cap    = parseSensorNumber(info, "Total Capacity:") or cap
+      -- Use 5-second averages — per-tick values thrash the debounce timers
+      -- "Avg EU In:" first match = 5s average (appears before 5min/1h)
+      inn    = parseSensorNumber(info, "Avg EU In:")  or inn
+      out    = parseSensorNumber(info, "Avg EU Out:") or out
+      passiveLoss = passiveLoss +
+        (parseSensorNumber(info, "Passive Loss:") or 0)
+      if not timeStr then timeStr = parseTimeString(info) end
+      if parseMaintenance(info) then needsMaint = true end
+    end
+
+    -- Fallback to direct API if sensor parse failed
+    if stored == 0 then
+      pcall(function() stored = sc.getEUStored() end)
+    end
+    if cap == 0 then
+      pcall(function() cap = sc.getEUCapacity() end)
+      if cap == 0 then
+        pcall(function() cap = sc.getEUMaxStored() end)
+      end
+    end
+    if inn == 0 then
+      pcall(function() inn = sc.getAverageElectricInput() end)
+    end
+    if out == 0 then
+      pcall(function() out = sc.getAverageElectricOutput() end)
+    end
+
+    rawCap      = rawCap      + cap
+    totalStored = totalStored + stored
+    totalCap    = totalCap    + math.max(cap, 1)
+    totalIn     = totalIn     + inn
+    totalOut    = totalOut    + out
+  end
+
+  -- If every supercap returned 0 capacity, sensors have failed or the
+  -- machine is offline. Mark offline and do NOT update pct — keeps the
+  -- last known value so the UI shows stale-but-safe data rather than 0%.
+  if rawCap == 0 then
+    -- Log only on the online→offline transition; this runs every tick
+    -- and would otherwise flood the entire log ring buffer.
+    if d.online then
+      addLog("Supercap offline — sensors returned 0 capacity", "WARN")
+    end
+    d.online = false
+    return
+  end
+
+  d.online      = true
+  d.stored      = totalStored
+  d.cap         = math.max(totalCap, 1)
+  d.pct         = totalStored / d.cap
+  d.inn         = totalIn
+  d.out         = totalOut
+  d.net         = totalIn - totalOut
+  d.passiveLoss = passiveLoss
+  d.timeStr     = timeStr
+  d.maint       = needsMaint
+end
+
+-- ============================================================
+--  ALERT MANAGEMENT
+-- ============================================================
+local alertCooldown = {}
+
+local function raiseAlert(atype, nodeId, msg)
+  local key = atype .. ":" .. (nodeId or "global")
+  local now = computer.uptime()
+  -- Already showing? Refresh its text. This used to append a fresh copy
+  -- every 60s for as long as the condition lasted (5 minutes of low charge
+  -- = 5 alerts, each re-triggering the three-beep alarm).
+  for _, a in ipairs(shared.alerts) do
+    if a.atype == atype and a.node_id == nodeId then
+      a.msg = msg
+      return
+    end
+  end
+  if alertCooldown[key] and (now - alertCooldown[key]) < 60 then return end
+  alertCooldown[key] = now
+  shared.alertSeq = (shared.alertSeq or 0) + 1
+  table.insert(shared.alerts, {
+    id=shared.alertSeq, atype=atype, node_id=nodeId,
+    msg=msg, time=now, beepDone=false,
+  })
+  local logLevel = (atype == "CAP_LOW" or atype == "NET_DRAIN" or atype == "SC_OFFLINE") and "WARN" or "CRIT"
+  addLog("[" .. atype .. "] " .. msg, logLevel)
+end
+
+local function clearAlerts(atype, nodeId)
+  for i = #shared.alerts, 1, -1 do
+    local a = shared.alerts[i]
+    if a.atype == atype and (not nodeId or a.node_id == nodeId) then
+      table.remove(shared.alerts, i)
+    end
+  end
+end
+
+local function checkAlerts()
+  local d = shared.cap
+  if CFG.SUPERCAP_ENABLED then
+    if not d.online then
+      -- Sensors offline: pct and net are stale — suppress charge/drain alerts
+      -- and raise SC_OFFLINE instead so the operator knows why auto is suspended.
+      raiseAlert("SC_OFFLINE", nil, "Supercap offline — auto-control suspended")
+      clearAlerts("CAP_LOW")
+      clearAlerts("NET_DRAIN")
+      return
+    end
+    clearAlerts("SC_OFFLINE")
+    if d.pct <= CFG.CAP_LOW_PCT then
+      raiseAlert("CAP_LOW", nil,
+        ("Supercap critical: %.1f%%"):format(d.pct * 100))
+    else
+      clearAlerts("CAP_LOW")
+    end
+    if d.maint then
+      raiseAlert("CAP_MAINT", nil, "Supercap needs maintenance")
+    else
+      clearAlerts("CAP_MAINT")
+    end
+  end
+  if d.net < CFG.NET_WARN_EU then
+    raiseAlert("NET_DRAIN", nil, ("Net drain: %.0f EU/t"):format(d.net))
+  else
+    clearAlerts("NET_DRAIN")
+  end
+end
+
+-- ============================================================
+--  COMMAND DISPATCH
+-- ============================================================
+local function sendCmd(id, cmd, key, val, isAuto)
+  local c = package.loaded["colossus_comms"]
+  if c then return c.sendCmd(id, cmd, key, val, isAuto) end
+  return false
+end
+
+local function processCommands()
+  while #shared.commands > 0 do
+    local entry = table.remove(shared.commands, 1)
+    if type(entry) == "table" and entry.id and entry.cmd then
+      sendCmd(entry.id, entry.cmd, entry.key, entry.val)
+      local n = shared.nodes[entry.id]
+      local label = (n and n.cfg and n.cfg.label) or entry.id
+      local desc = entry.cmd
+      if entry.cmd == "setcfg" then
+        desc = ("setcfg %s=%s"):format(
+          tostring(entry.key), tostring(entry.val))
+      end
+      addLog("CMD " .. desc .. " → " .. label, "CMD")
+    end
+  end
+end
+
+-- ============================================================
+--  AUTO CONTROL
+-- ============================================================
+local lastAutoCmd = {}  -- id -> { cmd, time }
+
+local function canAutoCmd(id, cooldown)
+  local last = lastAutoCmd[id]
+  if not last then return true end
+  return (computer.uptime() - last.time) >= (cooldown or CFG.CMD_COOLDOWN)
+end
+
+local function recordAutoCmd(id, cmd)
+  lastAutoCmd[id] = { cmd=cmd, time=computer.uptime() }
+  local n = shared.nodes[id]
+  local label = (n and n.cfg and n.cfg.label) or id
+  addLog("AUTO " .. cmd .. " → " .. label, "AUTO")
+end
+
+-- Send an auto-control command. comms refuses it (returns false) while an
+-- operator command for that node is still awaiting its ack; in that case
+-- nothing is logged and the decision is simply re-made on a later tick.
+local function autoCmd(id, cmd)
+  if sendCmd(id, cmd, nil, nil, true) then
+    recordAutoCmd(id, cmd)
+    return true
+  end
+  return false
+end
+
+-- Debounce state — all times in computer.uptime() seconds
+local DS = {
+  netNegSince     = nil,  -- when net first went negative with baseload running
+  netPosSince     = nil,  -- when net first went positive/covered
+  peakStartedAt   = nil,  -- when peaking nodes first came online
+  peakNetNegSince = nil,  -- when net went negative with peaking running (post-spool)
+  peakNetPosSince = nil,  -- when net went positive with peaking running
+  backupStartedAt = nil,  -- when backup came online
+  bkNetPosSince   = nil,  -- when net went positive with backup running (independent of peaking)
+}
+
+-- Sum EU/t output for a given group of online nodes
+local function groupOutput(group)
+  local total = 0
+  for _, id in ipairs(shared.order) do
+    local n = shared.nodes[id]
+    if n and not n.dead and n.state and n.state.rxOn then
+      if (n.cfg and n.cfg.group or "baseload") == group then
+        total = total + (n.state.euOut or 0)
+      end
+    end
+  end
+  return total
+end
+
+-- Count running nodes in a group
+local function groupRunning(group)
+  local count = 0
+  for _, id in ipairs(shared.order) do
+    local n = shared.nodes[id]
+    if n and not n.dead and n.state and n.state.rxOn then
+      if (n.cfg and n.cfg.group or "baseload") == group then
+        count = count + 1
+      end
+    end
+  end
+  return count
+end
+
+local function runAuto()
+  if not shared.autoEnabled then return end
+  if not CFG.SUPERCAP_ENABLED then return end
+  -- Don't make any auto decisions if the supercap sensors are offline —
+  -- pct would be stale or zero, which could cause spurious start/stop commands.
+  if not shared.cap.online then return end
+
+  local now    = computer.uptime()
+  local pct    = shared.cap.pct
+  local net    = shared.cap.net or 0
+  local capOut = shared.cap.out or 0  -- total grid consumption
+
+  local blRunning   = groupRunning("baseload")
+  local pkRunning   = groupRunning("peaking")
+  local bkRunning   = groupRunning("backup")
+  local blOutput    = groupOutput("baseload")
+  local blCanCover  = blOutput >= capOut  -- can baseload alone cover demand?
+
+  -- ── Debounce timer updates ──────────────────────────────
+  -- Net negative tracking
+  if net < 0 and blRunning > 0 then
+    if not DS.netNegSince then DS.netNegSince = now end
+  else
+    DS.netNegSince = nil
+  end
+
+  -- Net positive tracking (for stopping peaking)
+  if net >= 0 or blCanCover then
+    if not DS.netPosSince then DS.netPosSince = now end
+  else
+    DS.netPosSince = nil
+  end
+
+  -- Peaking net negative tracking (for starting backup).
+  -- Only counts after the spool-up grace period — fission reactors take time
+  -- to produce power, so net-neg immediately after peaking starts is expected.
+  -- If peaking is already running but we have no start timestamp (Colossus
+  -- restarted mid-run), seed it now so the spool timer can eventually pass;
+  -- otherwise backup's normal start path stays dead forever.
+  if pkRunning > 0 and not DS.peakStartedAt then DS.peakStartedAt = now end
+  if pkRunning == 0 then DS.peakStartedAt = nil end
+  local peakSpooled = DS.peakStartedAt
+                   and (now - DS.peakStartedAt) >= CFG.PEAK_SPOOL_S
+  if pkRunning > 0 and net < 0 and peakSpooled then
+    if not DS.peakNetNegSince then DS.peakNetNegSince = now end
+  else
+    DS.peakNetNegSince = nil
+  end
+
+  -- Peaking net positive tracking (for stopping backup when peaking is still up)
+  if pkRunning > 0 and net >= 0 then
+    if not DS.peakNetPosSince then DS.peakNetPosSince = now end
+  else
+    DS.peakNetPosSince = nil
+  end
+
+  -- Independent backup net positive tracking — runs even if peaking already stopped.
+  -- This ensures backup can shut down on its own if peaking shuts down first.
+  if bkRunning > 0 and net >= 0 then
+    if not DS.bkNetPosSince then DS.bkNetPosSince = now end
+  else
+    DS.bkNetPosSince = nil
+  end
+
+  -- ── Per-node auto commands ──────────────────────────────
+  for _, id in ipairs(shared.order) do
+    local n = shared.nodes[id]
+    if not n or n.dead or not n.state then goto cont end
+    local st    = n.state
+    local cfg   = n.cfg or {}
+    local group = cfg.group or "baseload"
+    if st.scram then goto cont end
+    -- Mid-update (Bifrost): the node is restarting itself; leave it be.
+    if n.maintUntil and now < n.maintUntil then goto cont end
+    -- A node in MANUAL mode belongs to its local operator. Nodes reject
+    -- remote starts in MANUAL, so auto-control used to fire a "start" every
+    -- 10s and log an AUTO line plus a NACK warning each time.
+    if st.mode == "MANUAL" then goto cont end
+    -- Emergency backup starts use a short cooldown — at <5% cap we can't
+    -- wait 10s. (They used to have NO cooldown: a backup node that couldn't
+    -- actually start got a "start" and a log line on every single tick.)
+    local isEmergency = (group == "backup") and not st.rxOn
+                        and (pct <= CFG.BACKUP_CAP_EMERGENCY)
+    if not canAutoCmd(id, isEmergency and CFG.EMERGENCY_COOLDOWN or nil) then
+      goto cont
+    end
+
+    local cap_on  = cfg.cap_on  or CFG.DEFAULT_CAP_ON
+    local cap_off = cfg.cap_off or CFG.DEFAULT_CAP_OFF
+
+    -- Maintenance: never auto-controlled
+    if group == "maintenance" then goto cont end
+
+    if group == "baseload" then
+      if st.rxOn and pct >= cap_off then
+        autoCmd(id, "stop")
+      elseif not st.rxOn and pct <= cap_on then
+        autoCmd(id, "start")
+      end
+
+    elseif group == "peaking" then
+      if st.rxOn then
+        -- Safe-to-stop check: removing this node's output must not create a deficit.
+        -- This naturally prevents oscillation — peaking only stops when it's genuinely
+        -- surplus, not just because net happened to be positive for 30s.
+        local nodeOut      = st.euOut or 0
+        local netWithout   = net - nodeOut
+        local sustainedPos = DS.netPosSince
+                          and (now - DS.netPosSince) >= CFG.PEAK_STOP_DELAY
+        if sustainedPos and netWithout >= 0 then
+          autoCmd(id, "stop")
+          DS.netPosSince = nil
+        elseif pct >= cap_off then
+          autoCmd(id, "stop")
+        end
+      -- Start: baseload running + net neg for PEAK_START_DELAY
+      elseif not st.rxOn
+          and blRunning > 0
+          and DS.netNegSince
+          and (now - DS.netNegSince) >= CFG.PEAK_START_DELAY
+          and pct <= cap_on then
+        autoCmd(id, "start")
+        DS.peakStartedAt = now
+      end
+
+    elseif group == "backup" then
+      if st.rxOn then
+        -- Stop if net has been positive for BACKUP_STOP_DELAY.
+        -- bkNetPosSince runs independently of peaking state, so backup can
+        -- shut down even if peaking already stopped before it.
+        local bkSustained = DS.bkNetPosSince
+                         and (now - DS.bkNetPosSince) >= CFG.BACKUP_STOP_DELAY
+        local pkSustained = DS.peakNetPosSince
+                         and (now - DS.peakNetPosSince) >= CFG.BACKUP_STOP_DELAY
+        if bkSustained or pkSustained then
+          autoCmd(id, "stop")
+          DS.bkNetPosSince   = nil
+          DS.peakNetPosSince = nil
+        elseif pct >= cap_off then
+          autoCmd(id, "stop")
+        end
+      -- Emergency start: cap critically low (no delay)
+      elseif not st.rxOn and pct <= CFG.BACKUP_CAP_EMERGENCY then
+        autoCmd(id, "start")
+      -- Normal start: peaking running (post-spool) + net still neg for BACKUP_START_DELAY
+      elseif not st.rxOn
+          and pkRunning > 0
+          and DS.peakNetNegSince
+          and (now - DS.peakNetNegSince) >= CFG.BACKUP_START_DELAY then
+        autoCmd(id, "start")
+      end
+    end
+
+    ::cont::
+  end
+end
+
+-- ============================================================
+--  UPDATE COORDINATION (Asgard / Bifrost)
+-- ============================================================
+-- "Hold": the grid might need a node soon, so no box should go down for an
+-- update. Broadcast for Asgard (and signalled locally, since an Asgard on
+-- this computer can't hear its own modem).
+-- Timers that mean "the grid is under pressure or a start/stop decision is
+-- pending". (netPosSince is NOT one: it runs whenever net is positive,
+-- which is most of the time.)
+local PRESSURE = { "netNegSince", "peakStartedAt", "peakNetNegSince",
+                   "peakNetPosSince", "backupStartedAt", "bkNetPosSince" }
+local function underPressure()
+  for _, k in ipairs(PRESSURE) do if DS[k] then return true end end
+  return false
+end
+
+local function lastAutoAge(now)
+  local newest = -math.huge
+  for _, rec in pairs(lastAutoCmd) do
+    if rec.time > newest then newest = rec.time end
+  end
+  return now - newest
+end
+
+local function gridHold(now)
+  if not shared.autoEnabled or not CFG.SUPERCAP_ENABLED then return false end
+  if not shared.cap.online then return false end   -- auto is suspended anyway
+  if underPressure() then return true end
+  if lastAutoAge(now) < 120 then return true end
+  local pct = shared.cap.pct or 0
+  for _, id in ipairs(shared.order) do
+    local n = shared.nodes[id]
+    local cfg = n and n.cfg or {}
+    if n and not n.dead and cfg.group ~= "maintenance"
+       and pct <= (cfg.cap_on or CFG.DEFAULT_CAP_ON) + 0.05 then
+      return true
+    end
+  end
+  return false
+end
+
+local lastHoldTx, lastHoldVal = -math.huge, nil
+local function sendHold(now)
+  local hold = gridHold(now)
+  if hold == lastHoldVal and now - lastHoldTx < 30 then return end
+  lastHoldTx, lastHoldVal = now, hold
+  local pkt = { t = "hold", hold = hold }
+  local c = package.loaded["colossus_comms"]
+  if c and c.broadcast then c.broadcast(UPDATE_PORT, pkt) end
+  pcall(function()
+    computer.pushSignal("bifrost_req", require("serialization").serialize(pkt))
+  end)
+end
+
+-- Colossus itself is "idle" (safe to restart for an update) when nothing
+-- is queued, unacknowledged, or mid-decision.
+local function colossusIdle(now)
+  if #shared.commands > 0 then return false end
+  local c = package.loaded["colossus_comms"]
+  if c and c.pendingCount and c.pendingCount() > 0 then return false end
+  if shared.ui and shared.ui.exitPrompt then return false end
+  if underPressure() then return false end
+  return lastAutoAge(now) >= 60
+end
+
+-- ============================================================
+--  MAIN CONTROL LOOP
+-- ============================================================
+-- Cheap fingerprint of the attached GT machines (component.list costs no
+-- component calls). The full scan proxies every machine and calls getName()
+-- on it, so it now only runs when this changes or no supercap is known.
+local function gtSignature()
+  local addrs = {}
+  for addr in component.list("gt_machine") do addrs[#addrs+1] = addr end
+  table.sort(addrs)
+  return table.concat(addrs, ",")
+end
+
+-- An older cached shared.lua may still hold the per-sample table layout.
+if type(shared.stats.raw) ~= "table" or not shared.stats.raw.net then
+  shared.stats.raw = { t={}, net={}, inn={}, out={} }
+end
+
+findSupercaps()
+local lastSig = gtSignature()
+
+-- Re-check for supercaps periodically (handles hot-plug)
+local lastScan = computer.uptime()
+local lastFullScan = computer.uptime()
+
+shared.ready = true
+
+while shared.running do
+  local deadline = computer.uptime() + CFG.TICK_S
+
+  -- Supercap check every 60s. A full scan proxies and queries EVERY GT
+  -- machine on the network, so it only runs when the attached set changed.
+  -- With no supercap found it used to run every minute regardless; now
+  -- that retry is every 10 minutes. (2026-12, Claude Opus 5.5)
+  if (computer.uptime() - lastScan) >= 60 then
+    local sig = gtSignature()
+    if sig ~= lastSig
+       or (#supercaps == 0 and computer.uptime() - lastFullScan >= 600) then
+      findSupercaps()
+      lastSig = sig
+      lastFullScan = computer.uptime()
+    end
+    lastScan = computer.uptime()
+  end
+
+  shared.heartbeat = computer.uptime()  -- watchdog liveness signal
+  collectCap()
+  checkAlerts()
+  runAuto()
+  processCommands()
+  pcall(sendHold, computer.uptime())
+
+  -- Update via Bifrost: stop cleanly WITHOUT the exit prompt's stop/scram
+  -- to the nodes (they keep running untouched while Colossus restarts).
+  if hook and hook.poll(colossusIdle(computer.uptime())) == "update" then
+    addLog("Restarting for update (Bifrost)", "INFO")
+    hook.beginUpdateExit(nil)
+    shared.updateExit = true
+    shared.running = false
+  end
+
+  -- Push stats sample. The buffer is four plain number arrays (columns)
+  -- rather than one small table per sample: 900 tables cost ~220 KB of the
+  -- computer's RAM, the columns ~60 KB. (2026-12, Claude Opus 5.5)
+  local raw = shared.stats.raw
+  local net, inn, out = shared.cap.net or 0, shared.cap.inn or 0, shared.cap.out or 0
+  local n = #raw.net + 1
+  raw.t[n], raw.net[n], raw.inn[n], raw.out[n] = computer.uptime(), net, inn, out
+  if n > shared.stats.maxRaw then
+    table.remove(raw.t, 1);   table.remove(raw.net, 1)
+    table.remove(raw.inn, 1); table.remove(raw.out, 1)
+  end
+
+  -- Update peak values from the new sample only (O(1) vs scanning all 900)
+  local st = shared.stats
+  if inn > (st.peakIn  or 0) then st.peakIn  = inn end
+  if out > (st.peakOut or 0) then st.peakOut = out end
+  local absNet = math.abs(net)
+  if absNet > (st.peakNet or 0) then st.peakNet = absNet end
+
+  -- os.sleep, not event.pull: a bare event.pull(rem) returns on the first
+  -- signal of ANY kind (every node reply, every touch), so this loop ran
+  -- ~3x per second. The "900 samples = 15 minutes" buffer then only covered
+  -- about 5 minutes, and the supercap was polled 3x as often as intended.
+  local rem = deadline - computer.uptime()
+  if rem > 0 then os.sleep(rem) end
+end

@@ -1,0 +1,16 @@
+# Written by Claude (Opus 5.5, Anthropic), directed by DestroOmega.
+# The signing key must never be committed (release.py keeps it in your user folder).
+*.key
+signing.key
+.gtnh-oc-progs/
+
+# Old local archive and backups
+Archive/
+*.7z
+
+# Python / editor clutter
+__pycache__/
+*.pyc
+.vscode/
+Thumbs.db
+desktop.ini
