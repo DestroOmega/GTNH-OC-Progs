@@ -21,10 +21,15 @@ function start()
 end
 
 function stop()
-  if handle then handle.stop(); handle = nil end
-  -- Also stop an instance this rc session didn't start (e.g. after Bifrost
-  -- restarted Asgard during an update).
-  require("computer").pushSignal("asgard_ctl", "stop")
+  if handle then
+    handle.stop(); handle = nil
+  else
+    -- No instance of our own: stop one this rc session didn't start (e.g.
+    -- one Bifrost restarted during an update). Only in that case: sent
+    -- always, the signal reached the NEW instance started straight after by
+    -- `rc asgard restart` and shut it down. (2026-12 fix)
+    require("computer").pushSignal("asgard_ctl", "stop")
+  end
   print("asgard: stopped")
 end
 

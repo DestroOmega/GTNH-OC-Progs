@@ -28,6 +28,7 @@ local C = require("bifrost.core")
 
 local K = {
   HEALTH_S     = 20,    -- program must poll healthy this long after an update
+  PROBATION_MAX = 180,  -- ...starting within this long, or the slot is handed back
   CHECK_DELAY  = { 3, 15 },  -- random wait after a horn before downloading
   RETRY_S      = 600,   -- after a failed download, try again this much later
   SLOT_RETRY_S = 30,    -- after a refused slot, ask again this much later
@@ -275,6 +276,16 @@ local function updateServices()
 end
 
 local function agentTick(now)
+  -- A restarted program that never reports in (stuck, or cut off from
+  -- Bifrost) must not hold the network's only update slot forever. Hand it
+  -- back; if the program later stops, the supervisor still rolls it back.
+  local pr = S.probation
+  if pr and not pr.healthySince and not pr.slotReturned and pr.startedAt
+     and now - pr.startedAt > K.PROBATION_MAX then
+    pr.slotReturned = true
+    log("program never reported healthy after the update; update slot released")
+    if S.slot.state == "granted" then S.slot.state = "release" end
+  end
   -- Ask for Asgard ourselves at start-up and if the horn goes quiet.
   if not S.lastWho or (now - (S.lastHorn or -math.huge) >= K.WHO_S
                        and now - S.lastWho >= K.WHO_S) then
@@ -414,7 +425,7 @@ function hook.supervise(pkg, opts)
       local done, why = installStaged()
       if done then
         log("installed " .. table.concat(done, ", ") .. "; restarting " .. pkg)
-        S.probation = { pkgs = done }
+        S.probation = { pkgs = done, startedAt = computer.uptime() }
       else
         log("update install failed, keeping current version: " .. tostring(why))
         S.slot.state = "release"

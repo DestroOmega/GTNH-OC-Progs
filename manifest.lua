@@ -1,4 +1,4 @@
---HMAC a6877f11a99a8ba26332e02c98afa32b10ad7ae5e25d95a4daf4cf949c0983ca
+--HMAC 2bb7a2d634d8f08f42fbdcbcff7d47f62d434540bc4c9bdbd68963d1e0b44387
 {
   packages = {
     asgard = {
@@ -9,8 +9,8 @@
       files = {
         {
           dst = "/etc/rc.d/asgard.lua",
-          sha = "fb5ef351a9cb378ccaae07b31dadd33c1f9f122b0c2a09909c70983b38ae7c99",
-          size = 1977,
+          sha = "6913d5f44667723a977072ea94edfe481fe408ec462f04b92cb3028c86fb5b2b",
+          size = 2158,
           src = "Asgard/asgard_rc.lua"
         },
         {
@@ -25,7 +25,7 @@
         "bifrost"
       },
       service = "asgard",
-      ver = 3
+      ver = 4
     },
     bifrost = {
       files = {
@@ -61,8 +61,8 @@
         },
         {
           dst = "/usr/lib/bifrost/hook.lua",
-          sha = "9d3c70ac05f163bf84e011afceabd0f57130176f07c14b7f0664ee1f15df1bd6",
-          size = 15900,
+          sha = "8b5343d6000eb65bef5eec0027c867796640b48c7b1355891b02eca179dcef00",
+          size = 16567,
           src = "Bifrost/lib/bifrost/hook.lua"
         },
         {
@@ -73,7 +73,7 @@
         }
       },
       kind = "lib",
-      ver = 3
+      ver = 4
     },
     colossus = {
       entry = "/usr/bin/colossus",
@@ -319,5 +319,5 @@
       ver = 2
     }
   },
-  release = 4
+  release = 5
 }
