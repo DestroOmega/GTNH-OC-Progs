@@ -11,6 +11,17 @@ local event     = require("event")
 local os        = require("os")
 local thread    = require("thread")
 
+-- Version in the title: the package version Bifrost installed, or "dev"
+-- when run without Bifrost. (2026-12, Claude Opus 5.5)
+local VERSION do
+  VERSION = "dev"
+  local okH, hook = pcall(require, "bifrost.hook")
+  if okH and type(hook) == "table" and hook.active then
+    local okV, v = pcall(hook.version)
+    if okV and v then VERSION = "v" .. tostring(v) end
+  end
+end
+
 do  -- append once: re-appending on every launch grew package.path until reboot
   local add = ";/usr/lib/skala/?.lua"
   if not package.path:find(add, 1, true) then package.path = package.path .. add end
@@ -546,7 +557,7 @@ local function drawAll()
 
   -- Header
   sbg(C.hdr) sfg(C.title) GP.fill(1,1,W,1," ")
-  gs(1, 1, "SKALA  REACTOR CONTROL SYSTEM  v3.0")
+  gs(1, 1, "SKALA  REACTOR CONTROL SYSTEM  " .. VERSION)
   sfg(C.dim) gs(40, 1, os.date("%Y-%m-%d  %H:%M:%S"))
   sfg(shared.mode=="AUTO" and C.good or C.warn)
   gs(W-8, 1, "["..shared.mode.."]")

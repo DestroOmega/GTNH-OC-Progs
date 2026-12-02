@@ -407,7 +407,7 @@ end
 --  INIT
 -- ============================================================
 print("========================================")
-print("  PROMETHEUS REACTOR NODE  v1.0")
+print("  PROMETHEUS REACTOR NODE  " .. (PVER and ("v" .. tostring(PVER)) or "dev"))
 print("  Node ID : " .. NODE_ID)
 print("  Port    : " .. PORT)
 print("========================================")

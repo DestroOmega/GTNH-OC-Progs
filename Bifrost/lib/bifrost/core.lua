@@ -112,9 +112,23 @@ end
 -- ------------------------------------------------------------
 local function stageDir(name) return C.STAGE .. name .. "/" end
 
+-- On the box that runs Asgard, its cache already holds every file, named by
+-- its SHA-256 and checked on download. Using it directly instead of making
+-- a second copy in the staging folder saves the whole package's size on
+-- that disk. (Every file is still hash-checked again before it's installed.)
+C.ASGARD_BLOBS = "/var/asgard/blobs/"
+local function stagedPath(name, sha)
+  local own = stageDir(name) .. sha
+  if U.exists(own) then return own end
+  local cached = C.ASGARD_BLOBS .. sha
+  if U.exists(cached) then return cached end
+  return nil
+end
+C.stagedPath = stagedPath
+
 function C.isStaged(name, pkgDef)
   for _, f in ipairs(pkgDef.files or {}) do
-    if not U.exists(stageDir(name) .. f.sha) then return false end
+    if not stagedPath(name, f.sha) then return false end
   end
   return true
 end
@@ -130,7 +144,8 @@ function C.stage(name, pkgDef, fetch)
   end
   for _, f in ipairs(pkgDef.files or {}) do
     local target = stageDir(name) .. f.sha
-    if not U.exists(target) or H.hex(U.read(target) or "") ~= f.sha then
+    local have = stagedPath(name, f.sha)
+    if not have or H.hex(U.read(have) or "") ~= f.sha then
       local data, why = fetch(f)
       if not data then return nil, ("%s: %s"):format(f.dst, tostring(why)) end
       if H.hex(data) ~= f.sha then
@@ -204,7 +219,8 @@ function C.install(state, name, pkgDef)
 
   local newSet = {}
   for _, f in ipairs(pkgDef.files or {}) do
-    local data = U.read(stageDir(name) .. f.sha)
+    local src = stagedPath(name, f.sha)
+    local data = src and U.read(src)
     local okW, w = false, "staged file missing"
     if data and H.hex(data) == f.sha then okW, w = U.write(f.dst, data) end
     if not okW then

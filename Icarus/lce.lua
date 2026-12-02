@@ -379,7 +379,7 @@ end
 --  INIT
 -- ============================================================
 print("========================================")
-print("  ICARUS LGT NODE  v2.0")
+print("  ICARUS LGT NODE  " .. (PVER and ("v" .. tostring(PVER)) or "dev"))
 print("  Node ID : " .. NODE_ID)
 print("  Port    : " .. PORT)
 print("========================================")

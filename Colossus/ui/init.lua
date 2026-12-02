@@ -249,9 +249,21 @@ local function currentUTCStr()
     total%60)
 end
 
+-- Version shown in the title: the package version Bifrost installed
+-- (it goes up with every release that changes Colossus). Run without
+-- Bifrost, it says "dev". (2026-12, Claude Opus 5.5)
+local VERSION do
+  VERSION = "dev"
+  local okH, hook = pcall(require, "bifrost.hook")
+  if okH and type(hook) == "table" and hook.active then
+    local okV, v = pcall(hook.version)
+    if okV and v then VERSION = "v" .. tostring(v) end
+  end
+end
+
 local function drawHeader()
   sbg(C.hdr) sfg(C.title) GP.fill(1, HDR_Y, W, 1, " ")
-  gs(2, HDR_Y, "COLOSSUS  POWER GRID MASTER  v2.0")
+  gs(2, HDR_Y, "COLOSSUS  POWER GRID MASTER  " .. VERSION)
   sfg(C.dim)
   gs(40, HDR_Y, currentUTCStr())
 

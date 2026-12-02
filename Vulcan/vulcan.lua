@@ -1092,7 +1092,7 @@ local function startDisplay()
     while running do
       gpu.fill(1, 1, W, H, " ")
       local status = scram and "[SCRAM]" or rxOn and "[RUNNING]" or "[IDLE]"
-      gpu.set(1, 1, ("=== VULCANUS v1.0 === %s  Mode: %s"):format(status, mode))
+      gpu.set(1, 1, ("=== VULCANUS %s === %s  Mode: %s"):format((PVER and ("v" .. tostring(PVER)) or "dev"), status, mode))
       gpu.set(1, 2, ("DEHP: %s  EU in: %.0f EU/t  EHX: %s  Steam: %.0f EU/t"):format(
         rxD.active and "ACTIVE" or "IDLE",
         rxD.euIn or 0,
@@ -1125,7 +1125,7 @@ end
 --  INIT
 -- ============================================================
 print("========================================")
-print("  VULCANUS DEHP NODE  v1.0")
+print("  VULCANUS DEHP NODE  " .. (PVER and ("v" .. tostring(PVER)) or "dev"))
 print("  Node ID  : " .. CFG.NODE_ID)
 print("  Port     : " .. CFG.MODEM_PORT)
 print("  Headless : " .. tostring(CFG.HEADLESS))

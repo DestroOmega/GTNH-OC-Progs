@@ -149,7 +149,16 @@ if not args[1] then
 end
 if not U.loadKey() then
   io.write("Signing key (64 hex characters, from tools/release.py keygen): ")
-  local k = io.read("l")
+  -- Masked: the key doesn't stay on screen (or in screenshots).
+  local okT, term = pcall(require, "term")
+  local k
+  if okT and term.read then
+    k = term.read(nil, false, nil, "*")
+    io.write("\n")
+  else
+    k = io.read("l")
+  end
+  if type(k) == "string" then k = k:gsub("[\r\n]", "") end
   if not (k and cli.key(k:match("^%s*(.-)%s*$"))) then return end
 end
 if cli.main("install", table.unpack(args)) then

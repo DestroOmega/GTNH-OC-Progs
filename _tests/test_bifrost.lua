@@ -60,6 +60,7 @@ for _, n in ipairs(C.closure(body, "skala")) do
   assert(C.stage(n, body.packages[n], fetch)); assert(C.install(state, n, body.packages[n]))
 end
 state.release = 1; C.saveState(state)
+check("no second copy staged on the Asgard box (uses its cache)", #U.list("/var/bifrost/stage/skala") == 0)
 check("skala and its dependency bifrost installed", C.installedVer(state, "skala") == 1 and C.installedVer(state, "bifrost") == 1)
 check("installed files match the repo byte for byte",
   U.read("/usr/lib/skala/controller.lua") == readRepo("Skala/controller.lua")
