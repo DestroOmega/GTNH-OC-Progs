@@ -80,12 +80,12 @@ function M.draw()
   GP.fill(1, CONTENT_Y+1, W, 1, " ")
   gs(2,  CONTENT_Y+1, "ID/LABEL")
   gs(22, CONTENT_Y+1, "TYPE")
-  gs(32, CONTENT_Y+1, "STATUS")
-  gs(43, CONTENT_Y+1, "EU/t OUT")
-  gs(55, CONTENT_Y+1, "SUPERCAP AUTO")
-  gs(71, CONTENT_Y+1, "GROUP")
-  gs(80, CONTENT_Y+1, "LAST SEEN")
-  gs(95, CONTENT_Y+1, "NOTES")
+  gs(38, CONTENT_Y+1, "STATUS")
+  gs(48, CONTENT_Y+1, "EU/t OUT")
+  gs(61, CONTENT_Y+1, "SUPERCAP AUTO")
+  gs(77, CONTENT_Y+1, "GROUP")
+  gs(89, CONTENT_Y+1, "LAST SEEN")
+  gs(102, CONTENT_Y+1, "NOTES")
 
   local row    = CONTENT_Y + 2
   local maxRow = CONTENT_Y + CONTENT_H - 1
@@ -135,32 +135,32 @@ function M.draw()
     sfg(C.dim)
     -- type plus the installed version (sent by nodes run under Bifrost)
     local vs = (st and st.pver) and (" v" .. tostring(st.pver)) or ""
-    gs(22, row, rpad((n and n.ntype or "?"):sub(1, 10 - #vs) .. vs, 10))
+    gs(22, row, rpad((n and n.ntype or "?"):sub(1, 15 - #vs) .. vs, 15))
 
     -- Status
     sfg(statCol)
-    gs(32, row, statTxt)
+    gs(38, row, statTxt)
 
     -- EU/t output
     sfg(C.fg)
     local eu = st and (st.euOut or 0) or 0
-    gs(43, row, rpad(fmtEU(eu) .. " EU/t", 10))
+    gs(48, row, rpad(fmtEU(eu) .. "/t", 12))   -- fmtEU already says "EU"
 
     -- Auto thresholds
     sfg(C.dim)
     if n and n.cfg then
-      gs(55, row, rpad(("ON<%.0f%% OFF>%.0f%%"):format(
+      gs(61, row, rpad(("ON<%.0f%% OFF>%.0f%%"):format(
         (n.cfg.cap_on or 0.4)*100,
         (n.cfg.cap_off or 0.8)*100), 14))
     else
-      gs(55, row, rpad("---", 14))
+      gs(61, row, rpad("---", 14))
     end
 
     -- Group (abbreviated so maintenance fits)
     sfg(C.dim)
     local grpDisp = (n and n.cfg and n.cfg.group or "?")
     grpDisp = grpDisp == "maintenance" and "maint" or grpDisp
-    gs(71, row, rpad(grpDisp, 8))
+    gs(77, row, rpad(grpDisp, 11))
 
     -- Last seen
     sfg(C.dim)
@@ -170,15 +170,15 @@ function M.draw()
       if age < 60 then ageStr = ("%.0fs ago"):format(age)
       elseif age < 3600 then ageStr = ("%.0fm ago"):format(age/60)
       else ageStr = ("%.0fh ago"):format(age/3600) end
-      gs(80, row, rpad(ageStr, 12))
+      gs(89, row, rpad(ageStr, 12))
     else
-      gs(80, row, rpad("never", 12))
+      gs(89, row, rpad("never", 12))
     end
 
     -- Notes
     sfg(C.dim)
     if n and n.cfg and n.cfg.notes and n.cfg.notes ~= "" then
-      gs(95, row, rpad(n.cfg.notes:sub(1, W-95), W-95))
+      gs(102, row, rpad(n.cfg.notes:sub(1, W-102), W-102))
     end
 
     row = row + 1

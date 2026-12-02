@@ -1,4 +1,4 @@
---HMAC 4c4249b908b1f82c618fed3b6e57048017e29ba7196979e777babe1b91e3401c
+--HMAC 4aa54b315786175e399ecd222c02d57f1c434f3719d87ad8aee44881fe6b6d67
 {
   packages = {
     asgard = {
@@ -15,8 +15,8 @@
         },
         {
           dst = "/usr/lib/asgard/server.lua",
-          sha = "11952812de8c11f39387b9eed6bb1d8ce821af4f4d1bad4de60648a3637e975e",
-          size = 10635,
+          sha = "9eac1b737edaf877f1bad58fe8de7b74f3579d0e8f209f83467d7a5d660e44db",
+          size = 10897,
           src = "Asgard/lib/asgard/server.lua"
         }
       },
@@ -25,7 +25,7 @@
         "bifrost"
       },
       service = "asgard",
-      ver = 1
+      ver = 2
     },
     bifrost = {
       files = {
@@ -55,14 +55,14 @@
         },
         {
           dst = "/usr/lib/bifrost/core.lua",
-          sha = "86f5b68826683f07b13a7ddc0ba294f9fd65202eaf61c0fbed98eb339bd29ff2",
-          size = 14478,
+          sha = "5a5a053205e2583ef20a8c0d4ca83163b73653341471c2a26d2abfc517b879b5",
+          size = 14873,
           src = "Bifrost/lib/bifrost/core.lua"
         },
         {
           dst = "/usr/lib/bifrost/hook.lua",
-          sha = "ccbb67154048b6486fe08bdd76c519ee2cea5a5a8a971d91187e75b328439e9e",
-          size = 15775,
+          sha = "9d3c70ac05f163bf84e011afceabd0f57130176f07c14b7f0664ee1f15df1bd6",
+          size = 15900,
           src = "Bifrost/lib/bifrost/hook.lua"
         },
         {
@@ -73,7 +73,7 @@
         }
       },
       kind = "lib",
-      ver = 2
+      ver = 3
     },
     colossus = {
       entry = "/usr/bin/colossus",
@@ -98,8 +98,8 @@
         },
         {
           dst = "/usr/lib/colossus/comms.lua",
-          sha = "c6cb3c86a9fb3fb6aabfed888f5180b4544e6545e57fa8ddc1abbb7d44df9568",
-          size = 17222,
+          sha = "8bedddc4fabe7756249b0a6567781bb0bf16c697dffe55a8ade55f9ded34fd58",
+          size = 17518,
           src = "Colossus/comms.lua"
         },
         {
@@ -116,8 +116,8 @@
         },
         {
           dst = "/usr/lib/colossus/ui/nodes.lua",
-          sha = "45f068c7b89ae84e4a20d8cd267fe4ff4a64c23ccd99ef15c073bc265c8eca62",
-          size = 6651,
+          sha = "d5bdaa6e8df040cc50ef63eb9bf2abe69a97b594e2837736bd893f794d79bf65",
+          size = 6682,
           src = "Colossus/ui/nodes.lua"
         },
         {
@@ -152,7 +152,7 @@
       needs = {
         "bifrost"
       },
-      ver = 2
+      ver = 3
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
@@ -319,5 +319,5 @@
       ver = 2
     }
   },
-  release = 2
+  release = 3
 }

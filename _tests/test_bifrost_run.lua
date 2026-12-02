@@ -47,6 +47,7 @@ for _, n in ipairs(C.closure(body, "prometheus")) do
   assert(C.stage(n, body.packages[n], fetch)); assert(C.install(state, n, body.packages[n]))
 end
 state.release = body.release; C.saveState(state)
+package.path = ROOT .. "/usr/lib/?.lua;" .. package.path
 
 -- The node program: signals go through this queue (as in test_nodes.lua).
 local sigq = {}
@@ -88,6 +89,7 @@ M.at(6,  function()
   M.sent = {}
   -- Release 2: Prometheus changes.
   editRepo("Prometheus/reactor.lua", function(s) return s .. "\n-- v2 marker\n" end)
+  editRepo("Bifrost/lib/bifrost/util.lua", function(s) return s .. "\n-- bifrost v2 marker\n" end)
   resign(); assert(S.poll(fakeGet))
   hook._onHorn(S.hornPacket(), "local")
 end)
@@ -97,6 +99,7 @@ M.at(40, function()
   check("no SCRAM broadcast for a planned update stop",
     (function() for _, s in ipairs(M.sent) do if s:find('"state"') and s:find('NODE EXITED', 1, true) then return false end end return true end)())
   check("v2 installed", C.installedVer(C.loadState(), "prometheus") == 2)
+  check("Bifrost updated in the same release", C.installedVer(C.loadState(), "bifrost") == 2)
   M.sent = {}; query()
 end)
 M.at(42, function()

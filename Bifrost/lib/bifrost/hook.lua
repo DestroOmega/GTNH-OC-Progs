@@ -377,6 +377,7 @@ local function installStaged()
   state.release = math.max(state.release or 0, S.staged.release or 0)
   C.saveState(state)
   C.forgetModules(files)
+  package.loaded["bifrost.hook"] = hook   -- the program must get THIS hook back
   return done
 end
 
@@ -430,6 +431,7 @@ function hook.supervise(pkg, opts)
       local files = {}
       for _, r in pairs(st.packages) do for _, f in ipairs(r.files or {}) do files[#files+1] = f end end
       C.forgetModules(files)
+      package.loaded["bifrost.hook"] = hook
       S.probation = nil
       S.slot.state = "release"
       io.stderr:write("[BIFROST] update failed its health check — previous version restored\n")

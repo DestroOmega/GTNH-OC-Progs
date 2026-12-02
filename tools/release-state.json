@@ -1,16 +1,16 @@
 {
   "packages": {
     "asgard": {
-      "digest": "d852242c30ab8ff9d28a561e4de046ec7f6291a803e6bd57177666eed7b2e982",
-      "ver": 1
+      "digest": "c64d14b11e6f3d72496c5cb7659632ca20e89d600c7af9463584b37f5a1c56ba",
+      "ver": 2
     },
     "bifrost": {
-      "digest": "48a2328ce6ff90776e611a6aaa625c1e4997d4b9376d2fe5d537f603edf7c0b7",
-      "ver": 2
+      "digest": "ab0789510daddc99fdc4dc5e832219d9f3e06ea81923a3173874ae1589143b48",
+      "ver": 3
     },
     "colossus": {
-      "digest": "7def49a69ea193c967abe58bb6a12cb96c8532052e6403776164b7825d45fb3f",
-      "ver": 2
+      "digest": "cb303bcd4af0af4a10260eb4be561433e6bf41bb5c4045de7e41982a4c6b568a",
+      "ver": 3
     },
     "icarus": {
       "digest": "5941358c6aedc97575502a061920eb7a778a0c30b5f36e86cd70057f805e490e",
@@ -29,5 +29,5 @@
       "ver": 2
     }
   },
-  "release": 2
+  "release": 3
 }

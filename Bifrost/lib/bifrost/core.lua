@@ -367,7 +367,12 @@ function C.forgetModules(files)
   for _, f in ipairs(files) do set[U.path(f)] = true end
   local drop = {}
   for name in pairs(package.loaded) do
-    if type(name) == "string" and package.searchpath then
+    -- Never Bifrost's own modules: the supervisor running right now IS that
+    -- code, and its hook carries the program's saved state across the
+    -- restart. Dropping it made a program updated together with Bifrost
+    -- come back disconnected (BOOT SCRAM, no further updates). A new Bifrost
+    -- takes effect the next time the box boots. (2026-12 fix)
+    if type(name) == "string" and not name:match("^bifrost%.") and package.searchpath then
       local p = package.searchpath(name, package.path)
       if p and set[p] then drop[#drop+1] = name end
     end

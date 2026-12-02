@@ -265,10 +265,13 @@ function S.start()
       os.sleep(5)
       while ctl.running do
         local okP, res, why = pcall(S.poll)
+        local retrySoon = false
         if okP and res then ctl.hornNow = true
-        elseif not okP then log("poll error: " .. tostring(res))
-        elseif why ~= "unchanged" then log("poll: " .. tostring(why)) end
-        local untilT = computer.uptime() + POLL_S
+        elseif not okP then log("poll error: " .. tostring(res)); retrySoon = true
+        elseif why ~= "unchanged" then log("poll: " .. tostring(why)); retrySoon = true end
+        -- A failed check (often GitHub's file cache still serving old copies
+        -- right after a push) is retried in 2 minutes, not a full poll_s.
+        local untilT = computer.uptime() + (retrySoon and math.min(120, POLL_S) or POLL_S)
         while ctl.running and computer.uptime() < untilT do
           os.sleep(5)
           if ctl.pollNow then ctl.pollNow = false; break end

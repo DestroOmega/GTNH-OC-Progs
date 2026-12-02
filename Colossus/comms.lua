@@ -371,8 +371,15 @@ local function checkTimeouts()
       addLog(("Node %s: update window expired"):format(
         n.cfg and n.cfg.label or id), "WARN")
     end
-    -- Quiet is expected while updating, and for nodes the operator has put
-    -- in the maintenance group (being worked on by hand).
+    -- Quiet is expected while updating. A node in the maintenance group
+    -- (being worked on by hand) is still shown as LOST when it goes silent,
+    -- so the screen stays truthful, but without an alert or alarm.
+    if not n.maintUntil and not n.dead and n.modemAddr and
+       (now - n.lastSeen) > CFG.TIMEOUT_S and
+       n.cfg and n.cfg.group == "maintenance" then
+      n.dead = true
+      shared.ui.dirty = true
+    end
     local excused = n.maintUntil
                  or (n.cfg and n.cfg.group == "maintenance")
     if not excused and not n.dead and n.modemAddr and
