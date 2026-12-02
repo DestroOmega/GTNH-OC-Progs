@@ -1,8 +1,8 @@
 {
   "packages": {
     "asgard": {
-      "digest": "c64d14b11e6f3d72496c5cb7659632ca20e89d600c7af9463584b37f5a1c56ba",
-      "ver": 2
+      "digest": "17f3a7b42f270c1f9e5ba105c7dda07732b1ff850ae241923311c649f05332b4",
+      "ver": 3
     },
     "bifrost": {
       "digest": "ab0789510daddc99fdc4dc5e832219d9f3e06ea81923a3173874ae1589143b48",
@@ -29,5 +29,5 @@
       "ver": 2
     }
   },
-  "release": 3
+  "release": 4
 }

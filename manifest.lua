@@ -1,4 +1,4 @@
---HMAC 4aa54b315786175e399ecd222c02d57f1c434f3719d87ad8aee44881fe6b6d67
+--HMAC a6877f11a99a8ba26332e02c98afa32b10ad7ae5e25d95a4daf4cf949c0983ca
 {
   packages = {
     asgard = {
@@ -9,8 +9,8 @@
       files = {
         {
           dst = "/etc/rc.d/asgard.lua",
-          sha = "606136526f43fbb985046f03c2bf44094544824304f5889ded52ea811fbed5d9",
-          size = 1965,
+          sha = "fb5ef351a9cb378ccaae07b31dadd33c1f9f122b0c2a09909c70983b38ae7c99",
+          size = 1977,
           src = "Asgard/asgard_rc.lua"
         },
         {
@@ -25,7 +25,7 @@
         "bifrost"
       },
       service = "asgard",
-      ver = 2
+      ver = 3
     },
     bifrost = {
       files = {
@@ -319,5 +319,5 @@
       ver = 2
     }
   },
-  release = 3
+  release = 4
 }

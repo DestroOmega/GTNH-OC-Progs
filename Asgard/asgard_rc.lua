@@ -47,6 +47,6 @@ function status()
       print(("  %-12s v%s"):format(name, tostring(p.ver)))
     end
   end
-  print("slot    : " .. (st.slot and (st.slot.box .. (" (%ds left)"):format(st.slot["until"] - now)) or "free"))
+  print("slot    : " .. (st.slot and (st.slot.box .. (" (%ds left)"):format(math.floor(st.slot["until"] - now))) or "free"))
   print("hold    : " .. tostring(S.holdActive(now)))
 end
