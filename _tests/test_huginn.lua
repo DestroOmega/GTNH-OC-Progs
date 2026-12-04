@@ -44,5 +44,5 @@ run("--deep")
 local h = io.open("/home/huginn.txt", "r"); local rep2 = h and h:read("*a") or ""
 if rep2 == "" then rep2 = M.files and (M.files["/home/huginn.txt"] or {}).data or "" end
 check("deep lists items", tostring(rep2):find("2 entries", 1, true))
-run("me")
+run("me"); run()
 for _, r in ipairs(results) do print(r) end
