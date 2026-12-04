@@ -102,5 +102,6 @@ tools/                  release.py, packages.json (what installs where), release
 Colossus/ Skala/ Vulcan/ Prometheus/ Icarus/   the programs
 Asgard/ Bifrost/        the update system
 Huginn/                 component scout for the storage/factory work (not released)
+Muninn/                 storage library, in progress; muninn-test.lua is the bench test (not released)
 _tests/                 headless tests (desktop Lua 5.3); see _tests/README.md
 ```
