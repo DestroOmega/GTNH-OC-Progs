@@ -46,3 +46,19 @@ if rep2 == "" then rep2 = M.files and (M.files["/home/huginn.txt"] or {}).data o
 check("deep lists items", tostring(rep2):find("2 entries", 1, true))
 run("me"); run()
 for _, r in ipairs(results) do print(r) end
+-- --paste: mock paste.rs
+local posted
+M.addDevice("inet", "internet", { request = function(url, data)
+  posted = { url = url, data = data }
+  local sent = false
+  return { read = function() if sent then return nil end; sent = true; return "https://paste.rs/AbC1\n" end,
+           close = function() end }
+end })
+run("--paste", "transposer")
+check("paste posted to paste.rs", posted and posted.url == "https://paste.rs/" and posted.data:find("HUGINN v3", 1, true))
+local lf = io.open("/home/huginn-link.txt", "r"); local link = lf and lf:read("*a") or ""
+check("link saved", link:find("https://paste.rs/AbC1", 1, true))
+M.devices.inet.proxy.request = function() return { read = function() return "" end, close = function() end } end
+run("--paste")   -- never answers: must time out, not hang
+check("paste times out", true)
+for _, r in ipairs(results) do if r:find("paste") or r:find("link") then print(r) end end

@@ -18,23 +18,28 @@
 --                          (getItemsInNetwork etc.) on ME blocks; can use a
 --                          lot of memory on a big network, so try it last
 --   huginn --out <path>    write the report somewhere else (e.g. a floppy)
+--   huginn --paste         also upload the report to paste.rs (needs an
+--                          internet card) and print the link. Anyone with
+--                          the link can read it; reports only hold component
+--                          addresses, method lists and sample item stacks.
 --
 -- Read the report with:  less /home/huginn.txt   (q to quit)
 
 local component = require("component")
 local computer  = require("computer")
 
-local VERSION = "1"
+local VERSION = "3"
 
 ---------------------------------------------------------------- arguments
-local args, deep, outPath, filter = { ... }, false, "/home/huginn.txt", nil
+local args, deep, outPath, filter, paste = { ... }, false, "/home/huginn.txt", nil, false
 local i = 1
 while i <= #args do
   local a = args[i]
   if a == "--deep" then deep = true
   elseif a == "--out" then i = i + 1; outPath = args[i]
+  elseif a == "--paste" then paste = true
   elseif a == "-h" or a == "--help" then
-    print("huginn [--deep] [--out <path>] [type-filter]"); return
+    print("huginn [--deep] [--paste] [--out <path>] [type-filter]"); return
   else filter = a end
   i = i + 1
 end
@@ -89,9 +94,16 @@ local function summarize(v, depth)
     if #v > shown then s = s .. ", ..." end
     return s
   end
+  -- Identity fields first so a stack/item always shows what it IS,
+  -- then everything else alphabetically.
+  local FIRST = { label = 1, name = 2, size = 3, damage = 4, amount = 5 }
   local keys = {}
   for k in pairs(v) do keys[#keys + 1] = tostring(k) end
-  table.sort(keys)
+  table.sort(keys, function(a, b)
+    local fa, fb = FIRST[a] or 99, FIRST[b] or 99
+    if fa ~= fb then return fa < fb end
+    return a < b
+  end)
   for k = 1, math.min(#keys, 6) do
     local key = keys[k]
     local val = v[key]; if val == nil then val = v[tonumber(key)] end
@@ -214,6 +226,10 @@ local function has(pat)
   for t, n in pairs(found) do if t:find(pat) then return t, n end end
 end
 local lines = {}
+if filter then
+  lines[#lines + 1] = "(filtered to \"" .. filter .. "\": anything not matching was not scanned,"
+  lines[#lines + 1] = " so \"nothing\" below only means nothing matching was found)"
+end
 local t = has("^me_")
 lines[#lines + 1] = t and ("ME:      found " .. t .. " -> AE2 is reachable from OC")
                       or  "ME:      nothing. Adapter must TOUCH an ME Interface/Controller that has a channel."
@@ -230,3 +246,48 @@ table.sort(types)
 w("all types: " .. table.concat(types, ", "))
 out:close()
 print("Report written to " .. outPath .. "  (less " .. outPath .. ")")
+
+---------------------------------------------------------------- paste
+-- POST the report to paste.rs, which answers with the paste's URL.
+-- Hard deadline: OpenOS's request reader can otherwise wait forever.
+local function upload(text, timeoutS)
+  if not component.isAvailable("internet") then return nil, "no internet card" end
+  local req
+  local ok, res, why = pcall(function()
+    req = component.internet.request("https://paste.rs/", text)
+    if not req then return nil, "request refused" end
+    local parts = {}
+    local deadline = computer.uptime() + timeoutS
+    while true do
+      local chunk, reason = req.read()
+      if not chunk then
+        if reason then return nil, tostring(reason) end
+        break
+      elseif #chunk > 0 then parts[#parts + 1] = chunk
+      elseif computer.uptime() > deadline then return nil, "timed out"
+      else os.sleep(0.05) end
+    end
+    local body = table.concat(parts):gsub("%s+$", "")
+    if not body:match("^https?://") then return nil, "unexpected reply: " .. short(body, 60) end
+    return body
+  end)
+  if req then pcall(req.close) end
+  if not ok then return nil, tostring(res) end
+  return res, why
+end
+
+if paste then
+  local f = io.open(outPath, "r")
+  local text = f and f:read("*a"); if f then f:close() end
+  if not text then print("Paste: couldn't re-read " .. outPath); return end
+  io.write("Uploading to paste.rs... ")
+  local url, why = upload(text, 20)
+  if url then
+    print("done")
+    print("  " .. url)
+    local lf = io.open("/home/huginn-link.txt", "w")
+    if lf then lf:write(url, "\n"); lf:close(); print("  (also saved in /home/huginn-link.txt)") end
+  else
+    print("failed: " .. tostring(why))
+  end
+end
