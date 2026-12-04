@@ -48,17 +48,34 @@ run("me"); run()
 for _, r in ipairs(results) do print(r) end
 -- --paste: mock paste.rs
 local posted
-M.addDevice("inet", "internet", { request = function(url, data)
-  posted = { url = url, data = data }
+M.addDevice("inet", "internet", { request = function(url, data, headers)
+  posted = { url = url, data = data, headers = headers }
   local sent = false
   return { read = function() if sent then return nil end; sent = true; return "https://paste.rs/AbC1\n" end,
            close = function() end }
 end })
 run("--paste", "transposer")
-check("paste posted to paste.rs", posted and posted.url == "https://paste.rs/" and posted.data:find("HUGINN v3", 1, true))
+check("paste posted to paste.rs", posted and posted.url == "https://paste.rs/" and posted.data:find("HUGINN v4", 1, true)
+  and posted.headers["Content-Type"]:find("text/plain", 1, true))
 local lf = io.open("/home/huginn-link.txt", "r"); local link = lf and lf:read("*a") or ""
 check("link saved", link:find("https://paste.rs/AbC1", 1, true))
+-- paste.rs answers 400; must fall back to dpaste.com with a form body
+local urls = {}
+M.devices.inet.proxy.request = function(url, data, headers)
+  urls[#urls + 1] = url
+  if url:find("paste.rs", 1, true) then
+    return { read = function() return nil, "Server returned HTTP response code: 400 for URL: " .. url end, close = function() end }
+  end
+  posted = { url = url, data = data, headers = headers }
+  local sent = false
+  return { read = function() if sent then return nil end; sent = true; return "https://dpaste.com/XYZ12\n" end, close = function() end }
+end
+run("--paste", "transposer")
+check("fallback to dpaste", #urls == 2 and posted.url:find("dpaste.com", 1, true)
+  and posted.data:find("^content=HUGINN%%20v4") and posted.data:find("expiry_days=7", 1, true))
+lf = io.open("/home/huginn-link.txt", "r"); link = lf and lf:read("*a") or ""
+check("fallback link saved", link:find("dpaste.com/XYZ12", 1, true))
 M.devices.inet.proxy.request = function() return { read = function() return "" end, close = function() end } end
-run("--paste")   -- never answers: must time out, not hang
+run("--paste")   -- never answers: must time out on both, not hang
 check("paste times out", true)
 for _, r in ipairs(results) do if r:find("paste") or r:find("link") then print(r) end end

@@ -18,8 +18,9 @@
 --                          (getItemsInNetwork etc.) on ME blocks; can use a
 --                          lot of memory on a big network, so try it last
 --   huginn --out <path>    write the report somewhere else (e.g. a floppy)
---   huginn --paste         also upload the report to paste.rs (needs an
---                          internet card) and print the link. Anyone with
+--   huginn --paste         also upload the report (paste.rs, then dpaste.com
+--                          as a fallback; needs an internet card) and print
+--                          the link. Anyone with
 --                          the link can read it; reports only hold component
 --                          addresses, method lists and sample item stacks.
 --
@@ -28,7 +29,7 @@
 local component = require("component")
 local computer  = require("computer")
 
-local VERSION = "3"
+local VERSION = "4"
 
 ---------------------------------------------------------------- arguments
 local args, deep, outPath, filter, paste = { ... }, false, "/home/huginn.txt", nil, false
@@ -248,13 +249,20 @@ out:close()
 print("Report written to " .. outPath .. "  (less " .. outPath .. ")")
 
 ---------------------------------------------------------------- paste
--- POST the report to paste.rs, which answers with the paste's URL.
+-- Upload the report to a public pastebin and get a link back. Two
+-- services, tried in order; each failure is printed so we can see why.
 -- Hard deadline: OpenOS's request reader can otherwise wait forever.
-local function upload(text, timeoutS)
+local UA = "Huginn/" .. VERSION .. " (OpenComputers; GTNH-OC-Progs)"
+
+local function urlencode(t)
+  return (t:gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+local function post(url, body, headers, timeoutS)
   if not component.isAvailable("internet") then return nil, "no internet card" end
   local req
   local ok, res, why = pcall(function()
-    req = component.internet.request("https://paste.rs/", text)
+    req = component.internet.request(url, body, headers)
     if not req then return nil, "request refused" end
     local parts = {}
     local deadline = computer.uptime() + timeoutS
@@ -267,27 +275,47 @@ local function upload(text, timeoutS)
       elseif computer.uptime() > deadline then return nil, "timed out"
       else os.sleep(0.05) end
     end
-    local body = table.concat(parts):gsub("%s+$", "")
-    if not body:match("^https?://") then return nil, "unexpected reply: " .. short(body, 60) end
-    return body
+    local reply = table.concat(parts):gsub("^%s+", ""):gsub("%s+$", "")
+    if not reply:match("^https?://%S+$") then return nil, "unexpected reply: " .. short(reply, 60) end
+    return reply
   end)
   if req then pcall(req.close) end
   if not ok then return nil, tostring(res) end
   return res, why
 end
 
+local SERVICES = {
+  { name = "paste.rs", go = function(text)
+      return post("https://paste.rs/", text,
+        { ["Content-Type"] = "text/plain; charset=utf-8", ["User-Agent"] = UA }, 20)
+    end },
+  { name = "dpaste.com", go = function(text)   -- expires after 7 days
+      return post("https://dpaste.com/api/v2/",
+        "content=" .. urlencode(text) .. "&title=huginn&expiry_days=7",
+        { ["Content-Type"] = "application/x-www-form-urlencoded", ["User-Agent"] = UA }, 20)
+    end },
+}
+
+local function upload(text)
+  for _, svc in ipairs(SERVICES) do
+    io.write("Uploading to " .. svc.name .. "... ")
+    local url, why = svc.go(text)
+    if url then print("done"); return url end
+    print("failed: " .. short(why, 90))
+    os.sleep(1)
+  end
+end
+
 if paste then
   local f = io.open(outPath, "r")
   local text = f and f:read("*a"); if f then f:close() end
   if not text then print("Paste: couldn't re-read " .. outPath); return end
-  io.write("Uploading to paste.rs... ")
-  local url, why = upload(text, 20)
+  local url = upload(text)
   if url then
-    print("done")
     print("  " .. url)
     local lf = io.open("/home/huginn-link.txt", "w")
     if lf then lf:write(url, "\n"); lf:close(); print("  (also saved in /home/huginn-link.txt)") end
   else
-    print("failed: " .. tostring(why))
+    print("All uploads failed; the report is still in " .. outPath)
   end
 end
