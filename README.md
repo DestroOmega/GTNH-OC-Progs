@@ -12,6 +12,7 @@ over-the-network updates. Written by Claude (Anthropic), directed by DestroOmega
 | **Icarus** | Large gas turbine node | `/usr/bin/icarus.lua` |
 | **Asgard** | Update server: fetches releases from this repo, serves them | rc service, on the box with the internet card |
 | **Bifrost** | Updater/installer on every box | `/usr/bin/bifrost.lua` |
+| **Huginn** | Dev scout: lists every component and what it can do (ME, EnderIO, chests). Read-only, not in releases | copy by hand; `huginn`, report in `/home/huginn.txt` |
 
 Tested headlessly against an OpenOS mock (`_tests/`); see the `REVIEW-*.md`
 files for what was and wasn't verified in-game.
@@ -100,5 +101,6 @@ dist/bifrost-boot.lua   first-time installer (generated)
 tools/                  release.py, packages.json (what installs where), release-state.json
 Colossus/ Skala/ Vulcan/ Prometheus/ Icarus/   the programs
 Asgard/ Bifrost/        the update system
+Huginn/                 component scout for the storage/factory work (not released)
 _tests/                 headless tests (desktop Lua 5.3); see _tests/README.md
 ```
