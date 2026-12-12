@@ -4,8 +4,10 @@
 -- Muninn is Odin's raven of memory; this is the bench test before the real
 -- storage library. Three commands:
 --
---   muninn-test list [N]          stock summary: item types, total items, the N
---                                 biggest stacks (default 15), time and memory
+--   muninn-test list [N] [items|fluids]
+--                                 stock summary: item types, total items, the N
+--                                 biggest stacks (default 15), time and memory;
+--                                 "items" skips fluid drops, "fluids" shows only them
 --   muninn-test find <text>       items whose label contains <text>
 --   muninn-test find <mod:name> [damage]
 --                                 exact lookup with getItemInNetwork
@@ -73,12 +75,19 @@ local function eachItem(me, fn)
 end
 
 ---------------------------------------------------------------- list
-local function cmdList(topN)
+local function isFluid(st) return st.name == "ae2fc:fluid_drop" end
+
+local function cmdList(topN, kind)
   local me = need("me_interface")
+  if topN and not tonumber(topN) then topN, kind = nil, topN end
   topN = tonumber(topN) or 15
   local t0, m0 = computer.uptime(), computer.freeMemory()
   local types, total, top = 0, 0, {}
+  local nItems, nFluids = 0, 0
   local ok, how = eachItem(me, function(st)
+    local fl = isFluid(st)
+    if fl then nFluids = nFluids + 1 else nItems = nItems + 1 end
+    if (kind == "items" and fl) or (kind == "fluids" and not fl) then return end
     types = types + 1
     local size = tonumber(st.size) or 0
     total = total + size
@@ -91,7 +100,8 @@ local function cmdList(topN)
   end)
   if not ok then print("Listing failed: " .. how); return end
   local dt, dm = computer.uptime() - t0, m0 - computer.freeMemory()
-  print(string.format("%d item types, %s items total  (via %s)", types, fmt(total), how))
+  print(string.format("%d types listed, %s total  (via %s)", types, fmt(total), how))
+  print(string.format("network: %d item types, %d fluid types", nItems, nFluids))
   print(string.format("took %.1fs, memory change %d bytes", dt, dm))
   print("Biggest stacks:")
   for i, e in ipairs(top) do
@@ -204,9 +214,9 @@ end
 
 ---------------------------------------------------------------- main
 local cmd = args[1]
-if cmd == "list" then cmdList(args[2])
+if cmd == "list" then cmdList(args[2], args[3])
 elseif cmd == "find" then cmdFind(args[2], args[3])
 elseif cmd == "move" then cmdMove()
 else
-  print("muninn-test list [N] | find <text> | find <mod:name> [damage] | move")
+  print("muninn-test list [N] [items|fluids] | find <text> | find <mod:name> [damage] | move")
 end

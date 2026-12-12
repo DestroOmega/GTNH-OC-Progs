@@ -1,4 +1,4 @@
---HMAC 2bb7a2d634d8f08f42fbdcbcff7d47f62d434540bc4c9bdbd68963d1e0b44387
+--HMAC 1bb6321bf39c23ee24c58513ba760962316988de72c210bffc8bf8c52d397135
 {
   packages = {
     asgard = {
@@ -116,8 +116,8 @@
         },
         {
           dst = "/usr/lib/colossus/ui/nodes.lua",
-          sha = "d5bdaa6e8df040cc50ef63eb9bf2abe69a97b594e2837736bd893f794d79bf65",
-          size = 6682,
+          sha = "afe2c28c59e4cb3accddee68dc7228a391bb497e0438498136b5b94c63213e17",
+          size = 7364,
           src = "Colossus/ui/nodes.lua"
         },
         {
@@ -152,7 +152,7 @@
       needs = {
         "bifrost"
       },
-      ver = 3
+      ver = 4
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
@@ -319,5 +319,5 @@
       ver = 2
     }
   },
-  release = 5
+  release = 6
 }

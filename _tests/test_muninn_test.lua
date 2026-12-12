@@ -52,9 +52,15 @@ io.read = function() return table.remove(answers, 1) end
 local function run(...) out = {}; local f = assert(loadfile("../Muninn/muninn-test.lua")); f(...); return table.concat(out, "\n") end
 
 local r = run("list", "5")
-check("list counts types", r:find("502 item types", 1, true))
+check("list counts types", r:find("502 types listed", 1, true))
 check("list top is coal dust", r:find("1%. Coal Dust") ~= nil)
 check("list keeps only N", not r:find("  6%. "))
+net["ae2fc:fluid_drop@0"] = { name="ae2fc:fluid_drop", damage=0, label="drop of Chlorine", size=40000000 }
+r = run("list", "3", "items")
+check("items skips fluids", not r:find("Chlorine", 1, true) and r:find("1%. Coal Dust") and r:find("502 item types, 1 fluid types", 1, true))
+r = run("list", "fluids")
+check("fluids only", r:find("1%. drop of Chlorine") and r:find("1 types listed", 1, true))
+net["ae2fc:fluid_drop@0"] = nil
 r = run("find", "coal")
 check("find by label", r:find("gregtech:gt.metaitem.01@2535", 1, true))
 r = run("find", "gregtech:gt.metaitem.01", "2535")

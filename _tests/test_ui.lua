@@ -2,9 +2,10 @@ local DIR = arg[1]
 local M = dofile("ocmock.lua")
 M.install(DIR .. "/?.lua")
 local drawn = 0
+local statusCol = {}   -- text drawn in the NODES status column (x=38)
 local gpu = { maxResolution=function() return 160, 50 end, setResolution=function() end,
   setForeground=function() end, setBackground=function() end,
-  set=function(x,y,s) assert(type(s)=="string","gs non-string"); drawn = drawn + 1; if s:find("failed to load") or s:find("Unknown node") then print("UI MSG:", s) end end,
+  set=function(x,y,s) assert(type(s)=="string","gs non-string"); drawn = drawn + 1; if x == 38 then statusCol[s] = true end; if s:find("failed to load") or s:find("Unknown node") then print("UI MSG:", s) end end,
   fill=function(x,y,w,h,c) assert(w>=0 and h>=0, ("fill neg %d %d"):format(w,h)) end }
 -- VRAM buffer API (T3 GPU): the UI draws off-screen and blits once per frame.
 local activeBuf, blits, freed = 0, 0, 0
@@ -27,6 +28,8 @@ node("vulc","dehp",{scram=true,smsg="X",rxOn=false,mode="MANUAL",turb={},cool={s
 node("prom","eu_reactor",{rxOn=true,mode="AUTO",heat=5,maxHeat=100})
 node("ica","gasturbine",{rxOn=false,mode="AUTO",engines={{label="GT",fuel=100,fuelCap=1000}}})
 node("new","lftr",nil)
+-- Running node whose turbine needs maintenance: the list must say MAINT
+node("vmaint","dehp",{scram=false,rxOn=true,mode="AUTO",turb={{label="T1",active=true,maint=true}},cool={stored=1,cap=1},water={stored=1,cap=1}})
 local seq = { {"NODES"}, {"STATUS","skala_1"}, {"STATUS","vulc"}, {"STATUS","prom"}, {"STATUS","ica"}, {"STATUS","new"}, {"CONFIG","skala_1"}, {"STATS"}, {"LOG"} }
 for i, s in ipairs(seq) do M.at(i, function() shared.ui.tab = s[1]; if s[2] then shared.ui.selected = s[2] end; shared.ui.dirty = true end) end
 for _, r in ipairs({"15M","1H","1D"}) do end
@@ -42,3 +45,6 @@ print("label after typing q:", shared.nodes["skala_1"].cfg.label)
 print((blits > 0 and "PASS " or "FAIL ") .. "frames are blitted from the off-screen buffer")
 print(((activeBuf == 0 and freed == 1) and "PASS " or "FAIL ") .. "GPU handed back to the screen on exit")
 print((shared.nodes["skala_1"].cfg.label == "skala_1q" and "PASS " or "FAIL ") .. "typing q edits the field (no exit prompt)")
+
+print((statusCol["MAINT   "] and "PASS " or "FAIL ") .. "node needing maintenance shows MAINT in the list")
+print((statusCol["RUNNING "] and "PASS " or "FAIL ") .. "healthy running node still shows RUNNING")

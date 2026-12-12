@@ -9,8 +9,8 @@
       "ver": 4
     },
     "colossus": {
-      "digest": "cb303bcd4af0af4a10260eb4be561433e6bf41bb5c4045de7e41982a4c6b568a",
-      "ver": 3
+      "digest": "9f1f6baeab7a40d5711a44eed552f5ff9d2363f59f2b6d8aa09d8a4e2e0a72f5",
+      "ver": 4
     },
     "icarus": {
       "digest": "5941358c6aedc97575502a061920eb7a778a0c30b5f36e86cd70057f805e490e",
@@ -29,5 +29,5 @@
       "ver": 2
     }
   },
-  "release": 5
+  "release": 6
 }

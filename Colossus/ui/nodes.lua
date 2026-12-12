@@ -20,6 +20,20 @@ function M.init(deps)
   fmtEU=deps.fmtEU; clamp=deps.clamp
 end
 
+-- True when any device a node reports says it needs maintenance:
+-- turbines (Skala, Vulcan) or engines (Icarus). Lets the list show MAINT
+-- instead of hiding it on the node's STATUS page. (Claude Opus 5.5, 2026-12)
+local function needsMaint(st)
+  for _, list in ipairs({ st.turb, st.engines }) do
+    if type(list) == "table" then
+      for _, d in ipairs(list) do
+        if type(d) == "table" and d.maint then return true end
+      end
+    end
+  end
+  return false
+end
+
 local SORTS     = { "priority", "alpha", "group" }
 local SORT_BTNS = {}
 
@@ -112,6 +126,10 @@ function M.draw()
       statCol=C.muted; statTxt="WAITING "
     elseif st.scram then
       statCol=C.crit;  statTxt="SCRAM   "
+    elseif needsMaint(st) then
+      -- Shown over RUNNING/STANDBY/OFFLINE so it's visible at a glance;
+      -- the EU/t column still shows whether it's producing.
+      statCol=C.warn;  statTxt="MAINT   "
     elseif st.rxOn then
       statCol=C.good;  statTxt="RUNNING "
     elseif st.mode == "AUTO" then
