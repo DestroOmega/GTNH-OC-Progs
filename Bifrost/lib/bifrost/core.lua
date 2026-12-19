@@ -50,6 +50,14 @@ function C.installedVer(state, name)
   return p and p.ver or nil
 end
 
+-- What people read, e.g. "6.1". Releases from before labels existed have
+-- none, so fall back to the plain counter. (2026-12, Claude Opus 5.5)
+function C.installedLabel(state, name)
+  local p = state.packages[name]
+  if not p then return nil end
+  return p.label or (p.ver and tostring(p.ver)) or nil
+end
+
 -- ------------------------------------------------------------
 -- Heimdall: check a manifest's signature, then (and only then) read it
 -- ------------------------------------------------------------
@@ -235,7 +243,7 @@ function C.install(state, name, pkgDef)
   end
   local files = {}
   for _, f in ipairs(pkgDef.files or {}) do files[#files+1] = f.dst end
-  state.packages[name] = { ver = pkgDef.ver, files = files,
+  state.packages[name] = { ver = pkgDef.ver, label = pkgDef.label, files = files,
                            entry = pkgDef.entry, kind = pkgDef.kind,
                            needs = pkgDef.needs, service = pkgDef.service,
                            prevVer = prev and prev.ver or nil }

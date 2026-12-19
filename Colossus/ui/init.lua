@@ -256,8 +256,12 @@ local VERSION do
   VERSION = "dev"
   local okH, hook = pcall(require, "bifrost.hook")
   if okH and type(hook) == "table" and hook.active then
+    -- hook.label is newer than hook.version: boxes on an older Bifrost
+    -- won't have it, so fall back to the plain number.
+    local okL, l = pcall(function() return hook.label and hook.label() end)
     local okV, v = pcall(hook.version)
-    if okV and v then VERSION = "v" .. tostring(v) end
+    if okL and l then VERSION = "v" .. tostring(l)
+    elseif okV and v then VERSION = "v" .. tostring(v) end
   end
 end
 

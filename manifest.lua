@@ -1,4 +1,4 @@
---HMAC 2a120ccdb9b6028c8fe471d11560b806fbc33b8c565362fe42964c6673d00dc5
+--HMAC 4d8c39e65b21110973abea609de0585fbc98e6c572dab90b9c3e14324ad0da67
 {
   packages = {
     asgard = {
@@ -9,8 +9,8 @@
       files = {
         {
           dst = "/etc/rc.d/asgard.lua",
-          sha = "6913d5f44667723a977072ea94edfe481fe408ec462f04b92cb3028c86fb5b2b",
-          size = 2158,
+          sha = "0165cc9cb54f30c1c7b7564573dd3afdcb27c6598739d303d14d4a623813d79e",
+          size = 2169,
           src = "Asgard/asgard_rc.lua"
         },
         {
@@ -21,11 +21,12 @@
         }
       },
       kind = "service",
+      label = "4.1",
       needs = {
         "bifrost"
       },
       service = "asgard",
-      ver = 4
+      ver = 5
     },
     bifrost = {
       files = {
@@ -55,25 +56,26 @@
         },
         {
           dst = "/usr/lib/bifrost/core.lua",
-          sha = "5a5a053205e2583ef20a8c0d4ca83163b73653341471c2a26d2abfc517b879b5",
-          size = 14873,
+          sha = "211ba9d98ece9e16b7cb48398402f0a8e0f24966be1038e7fb1ecd5f4d27d79b",
+          size = 15203,
           src = "Bifrost/lib/bifrost/core.lua"
         },
         {
           dst = "/usr/lib/bifrost/hook.lua",
-          sha = "8b5343d6000eb65bef5eec0027c867796640b48c7b1355891b02eca179dcef00",
-          size = 16567,
+          sha = "b25f2d1e787d582e7292b16153b62f9afdb711229074f56a33ea0a7e386a34fa",
+          size = 16733,
           src = "Bifrost/lib/bifrost/hook.lua"
         },
         {
           dst = "/usr/lib/bifrost/cli.lua",
-          sha = "1ecd4c5d16d8ba7fc8fe990cb2f44996bfa46b1442fe0095c8a288570152b3d3",
-          size = 7540,
+          sha = "b09e7df056f0fa1cc016237d165a2a666b91d3a2fcc70c1595131f5df4360967",
+          size = 7584,
           src = "Bifrost/lib/bifrost/cli.lua"
         }
       },
       kind = "lib",
-      ver = 4
+      label = "4.1",
+      ver = 5
     },
     colossus = {
       entry = "/usr/bin/colossus",
@@ -92,8 +94,8 @@
         },
         {
           dst = "/usr/lib/colossus/control.lua",
-          sha = "2f2a4430795f4685c27755065bcc0c64db3781d54198bee60f241c46d0978ad2",
-          size = 32129,
+          sha = "8cd65cf4e384b7f23b985568285c5b08bb3034e4915731e1c80fbefd63f9d6b8",
+          size = 32572,
           src = "Colossus/control.lua"
         },
         {
@@ -110,14 +112,14 @@
         },
         {
           dst = "/usr/lib/colossus/ui/init.lua",
-          sha = "5c1bc1404f9080e95104799feefd7559f7215b969e152142afef24a4ed4ec055",
-          size = 21094,
+          sha = "c433733775f40642e87e99789a413a686225f6e091d2e5505f57e441dc25a233",
+          size = 21353,
           src = "Colossus/ui/init.lua"
         },
         {
           dst = "/usr/lib/colossus/ui/nodes.lua",
-          sha = "afe2c28c59e4cb3accddee68dc7228a391bb497e0438498136b5b94c63213e17",
-          size = 7364,
+          sha = "a6034ce9c936c67e0d9c01f73ba2cf3e28152f1d70913fefb95cf1534bb2176e",
+          size = 7390,
           src = "Colossus/ui/nodes.lua"
         },
         {
@@ -146,25 +148,27 @@
         }
       },
       kind = "program",
+      label = "8.1",
       launch = {
         "colossus"
       },
       needs = {
         "bifrost"
       },
-      ver = 8
+      ver = 9
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
       files = {
         {
           dst = "/usr/bin/icarus.lua",
-          sha = "dc16db283664a3f4d983a3af4cd2f4052f407ef1f888181119981f44b2759163",
-          size = 21074,
+          sha = "cc7738754af10b0c4f853e9ab16173290a900cf8a92f4083357dd59acbe8955e",
+          size = 21621,
           src = "Icarus/lce.lua"
         }
       },
       kind = "program",
+      label = "4.1",
       launch = {
         "lce",
         "icarus"
@@ -184,7 +188,7 @@
           "TICK_S"
         }
       },
-      ver = 4
+      ver = 5
     },
     mimir = {
       files = {
@@ -220,6 +224,7 @@
         }
       },
       kind = "lib",
+      label = "1.0",
       ver = 1
     },
     prometheus = {
@@ -227,12 +232,13 @@
       files = {
         {
           dst = "/usr/bin/prometheus.lua",
-          sha = "f82a9a7d9c8a81607486b042bb788920f210a6b24294028429eec84faccb1819",
-          size = 22489,
+          sha = "23f4293f4ccd05ab49a02e8595601796cba005057c80d68a6d85860a626acc7a",
+          size = 23036,
           src = "Prometheus/reactor.lua"
         }
       },
       kind = "program",
+      label = "4.1",
       launch = {
         "reactor",
         "prometheus"
@@ -255,7 +261,7 @@
           "REACTOR_ADDR"
         }
       },
-      ver = 4
+      ver = 5
     },
     skala = {
       entry = "/usr/bin/skala.lua",
@@ -274,8 +280,8 @@
         },
         {
           dst = "/usr/lib/skala/controller.lua",
-          sha = "71f01b2dc3e0e76d0838768bbae1d4e35e48698805e3b1409ef02bcf93e654af",
-          size = 48631,
+          sha = "4c874c7cc7fecf6c2bff721b01a22fa4747c8811c7c26e3b2457909f6b1034d2",
+          size = 49411,
           src = "Skala/controller.lua"
         },
         {
@@ -286,6 +292,7 @@
         }
       },
       kind = "program",
+      label = "4.1",
       launch = {
         "skala"
       },
@@ -312,19 +319,20 @@
           "BLADE_CRIT"
         }
       },
-      ver = 4
+      ver = 5
     },
     vulcan = {
       entry = "/usr/bin/vulcan.lua",
       files = {
         {
           dst = "/usr/bin/vulcan.lua",
-          sha = "10c31cea495cf7f8bd905e4c57cdfb3c0e658378802f5ccfb087d5041d2e55e9",
-          size = 47853,
+          sha = "d46a407bef0133a3f7819e7d453dfcdf781bb82033ff76c34569e0395b5147a7",
+          size = 49000,
           src = "Vulcan/vulcan.lua"
         }
       },
       kind = "program",
+      label = "4.1",
       launch = {
         "vulcan"
       },
@@ -352,8 +360,8 @@
           "WATER_SCRAM_L"
         }
       },
-      ver = 4
+      ver = 5
     }
   },
-  release = 10
+  release = 11
 }

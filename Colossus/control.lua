@@ -119,6 +119,12 @@ local GT_EN = {
   ["GT5U.multiblock.energy.fmt"]         = "Stored Energy: %s EU / %s EU",
   ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
   ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
+  ["GT5U.multiblock.Progress.fmt.s"]     = "Progress: %ss / %ss",
+  -- GoodGenerator extreme heat exchanger (2.9.2). The "threshold" is the
+  -- running recipe's superheat threshold (0 when idle), NOT an overflow
+  -- amount, per MTEExtremeHeatExchanger.getInfoData. (2026-12, Claude Opus 5.5)
+  ["gg.infodata.xhe.steam_output"]       = "Steam Output is equal to %s EU/t",
+  ["gg.infodata.xhe.threshold"]          = "Superheat threshold: %s",
   ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
   -- Lapotronic supercapacitor (kekztech), as sent by 2.9.2
   ["kekztech.infodata.operational_data"] = "Operational Data:",

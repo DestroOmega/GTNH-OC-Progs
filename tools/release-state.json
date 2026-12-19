@@ -1,37 +1,53 @@
 {
   "packages": {
     "asgard": {
-      "digest": "e336ff24018397dcb56df570fc874756492251dabf840bc03cc32e2315106e11",
-      "ver": 4
+      "digest": "25275f0e172510e0039e3797facf0706d360c4505f73f3b07e8c3b419f2fc9bf",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     },
     "bifrost": {
-      "digest": "5cd7cce125b71996141bde70df0447eeb124e2fc630fccdb7a92381b3b37bfe8",
-      "ver": 4
+      "digest": "c0c84cb3666f872bae90ec0ab020e1575bad24ec604f9e4a9e6dbdb2f61dd000",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     },
     "colossus": {
-      "digest": "bafb1b6e0ad481a095f5839a984486c4df1220f7a64f1c7acf9afa32cbb58279",
-      "ver": 8
+      "digest": "fa8f8242be16da967a7dc3508b23286105a356e848b6c30d7b1f7211e0660eb6",
+      "major": 8,
+      "minor": 1,
+      "ver": 9
     },
     "icarus": {
-      "digest": "f98f8da170bec6d41483ea96ef770b3b711e3024261d1d54df3157d45d5438c7",
-      "ver": 4
+      "digest": "f2f7cbe318e9ed5c09290485da9402a5d4d6ae00b92ba4c26812fe738d87408c",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     },
     "mimir": {
       "digest": "f8a411250e6c9e724a39e83e695ee01019972fa8930f952c03593227fda19bc6",
+      "major": 1,
+      "minor": 0,
       "ver": 1
     },
     "prometheus": {
-      "digest": "21f9af37b3bd5e6b9f863173f6673adc2c12d53ae080d17f95868b60a3615aa5",
-      "ver": 4
+      "digest": "0bbd0c7a54181af4c33f8aa395cb7e0d284a6f31b6a20ff5aa2235609d313e9b",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     },
     "skala": {
-      "digest": "7b85e1f44a5cebe4d0188d9d1a358288b6b12f7da84cf5ef8acd92043a92f746",
-      "ver": 4
+      "digest": "a85fece544a9c3135227ce9e59b28c54f59e0c83c68641c9251289ad8d47d13e",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     },
     "vulcan": {
-      "digest": "0e32139f21f614ed310f111a9fd371ec9e037ee6cd4d19a2183051eae53f942a",
-      "ver": 4
+      "digest": "73b09bc501f1bd127c5ebeb99012395a0a92f9e021049a20520ce4b4fcde47d7",
+      "major": 4,
+      "minor": 1,
+      "ver": 5
     }
   },
-  "release": 10
+  "release": 11
 }

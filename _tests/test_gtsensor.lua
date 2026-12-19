@@ -54,6 +54,44 @@ for _, path in ipairs({ "../Skala/controller.lua", "../Vulcan/vulcan.lua", "../I
   end
 end
 
+-- Real output from SKALA 1's heat exchanger, idle, 2026-12-19.
+-- (2026-12, Claude Opus 5.5)
+local HX = {
+  "GT5U.multiblock.Progress.fmt.s\\\\0\\\\0",
+  "GT5U.infodata.lhe.steam\\\\§e-20§r",
+  "GT5U.multiblock.problems.efficiency.fmt\\\\0\\\\0.0 %",
+  "GT5U.infodata.lhe.superheated\\\\§9false§r",
+  "GT5U.infodata.lhe.threshold\\\\800",
+  "GT5U.multiblock.recipesDone.fmt\\\\2,429",
+}
+for _, path in ipairs({ "../Skala/controller.lua", "../Vulcan/vulcan.lua" }) do
+  local name = path:match("%.%./(%w+)/")
+  local F = lift(path)
+  local txt = {}
+  for i, l in ipairs(HX) do txt[i] = F.strip(l) end
+  check(name .. " HX: problems line readable", txt[3]:lower():match("problems:%s*(%d+)") == "0")
+  check(name .. " HX: 2 problems reads as maintenance",
+    F.strip("GT5U.multiblock.problems.efficiency.fmt\\\\2\\\\85.0 %"):lower():match("problems:%s*(%d+)") == "2")
+  check(name .. " HX: idle steam line keeps its minus sign", txt[2]:lower():find("[:%s]%-%d") ~= nil)
+  check(name .. " HX: progress translated", txt[1] == "Progress: 0s / 0s")
+  check(name .. " HX: superheat threshold isn't read as overheat",
+    F.parse({ HX[5] }, "overheated threshold") == nil)
+end
+
+-- Real output from Vulcanus's extreme heat exchanger, running, 2026-12-19.
+local XHE = {
+  "GT5U.multiblock.problems.efficiency.fmt\\\\0\\\\100.0 %",
+  "gg.infodata.xhe.steam_output\\\\§e21,040§r",
+  "gg.infodata.xhe.threshold\\\\0",
+}
+do
+  local F = lift("../Vulcan/vulcan.lua")
+  check("Vulcan XHE: steam output 21040", F.parse({ XHE[2] }, "steam output") == 21040)
+  check("Vulcan XHE: recipe threshold is NOT fed to the overheat check",
+    F.parse({ "gg.infodata.xhe.threshold\\\\25,000" }, "overheated threshold") == nil)
+  check("Vulcan XHE: no problems", F.strip(XHE[1]):lower():match("problems:%s*(%d+)") == "0")
+end
+
 local fails = 0
 for _, line in ipairs(results) do print(line); if line:find("^FAIL") then fails = fails + 1 end end
 print(("%d checks, %d failed"):format(#results, fails))

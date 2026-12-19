@@ -92,6 +92,7 @@ local hook do
   hook = (okH and type(h) == "table" and h.active) and h or nil
 end
 local PVER = hook and hook.version() or nil
+local PLABEL = hook and hook.label and hook.label() or nil   -- "6.1" for screens
 -- Restarted by Bifrost after an update (never after a reboot): carry on in
 -- the same mode and SCRAM state instead of latching BOOT SCRAM. The reactor
 -- was off when the update began, so this can't leave it running unwatched.
@@ -168,6 +169,12 @@ local GT_EN = {
   ["GT5U.multiblock.energy.fmt"]         = "Stored Energy: %s EU / %s EU",
   ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
   ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
+  ["GT5U.multiblock.Progress.fmt.s"]     = "Progress: %ss / %ss",
+  -- GoodGenerator extreme heat exchanger (2.9.2). The "threshold" is the
+  -- running recipe's superheat threshold (0 when idle), NOT an overflow
+  -- amount, per MTEExtremeHeatExchanger.getInfoData. (2026-12, Claude Opus 5.5)
+  ["gg.infodata.xhe.steam_output"]       = "Steam Output is equal to %s EU/t",
+  ["gg.infodata.xhe.threshold"]          = "Superheat threshold: %s",
   ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
   -- Lapotronic supercapacitor (kekztech), as sent by 2.9.2
   ["kekztech.infodata.operational_data"] = "Operational Data:",
@@ -850,9 +857,13 @@ local function collectHX()
       local ok, info = pcall(hx.proxy.getSensorInformation)
       if ok and type(info) == "table" then
         for _, line in ipairs(info) do
-          local clean = stripColor(line)
-          if clean:lower():find("maintenance", 1, true) then
-            hx.maint = clean:lower():find("needs", 1, true) ~= nil
+          local cl = stripColor(line):lower()
+          -- 2.9.2 heat exchangers say "Problems: N  Efficiency: ..." and
+          -- never use the word maintenance. (2026-12, Claude Opus 5.5)
+          local np = cl:match("problems:%s*(%d+)")
+          if np then hx.maint = tonumber(np) > 0; break end
+          if cl:find("maintenance", 1, true) then
+            hx.maint = cl:find("needs", 1, true) ~= nil
             break
           end
         end
@@ -1144,7 +1155,7 @@ local function buildStatePacket()
     euOut = euOut + (td.eu or 0)
   end
   local pkt = {
-    type="state", id=CFG.NODE_ID, ntype="fission", ver=1, pver=PVER,
+    type="state", id=CFG.NODE_ID, ntype="fission", ver=1, pver=PVER, plabel=PLABEL,
     scram=s.scram, smsg=s.smsg, mode=s.mode, rxOn=s.rxOn,
     heat=s.rxD.heat, maxHeat=s.rxD.maxHeat,
     euOut=euOut, huOut=s.rxD.huOut,

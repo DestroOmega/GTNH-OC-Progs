@@ -50,7 +50,13 @@ Needs Python 3.
 python tools\release.py keygen     (once: creates %USERPROFILE%\.gtnh-oc-progs\signing.key)
 python tools\release.py            (after every change: re-signs, bumps changed packages)
 python tools\release.py check      (optional: verify manifest.lua matches the files)
+python tools\release.py --major colossus   (a release where Colossus goes 7.3 -> 8.0)
 ```
+
+Versions read `major.minor`. Every release that changes a package raises
+its minor number on its own; use `--major <pkg> [more]` when you decide a
+change is big enough. (Inside, Bifrost still compares a plain counter, so
+older boxes keep updating fine.)
 
 Then commit and push `manifest.lua`, `tools/release-state.json`, `dist/` and
 your changes. **Never commit the key**: it's stored outside the repo and is
@@ -77,6 +83,20 @@ Colossus box, carry it over, then:
 reboot
 ```
 
+**On a box that isn't on Asgard's network** (for example a standalone Mímir
+terminal): give it an internet card and install straight from GitHub. The
+signature is still checked, so it needs the key like every other box:
+
+```
+wget https://raw.githubusercontent.com/DestroOmega/GTNH-OC-Progs/main/dist/bifrost-boot.lua /home/bifrost-boot.lua
+/home/bifrost-boot.lua mimir --github       (first install; asks for the key once)
+bifrost install mimir --github              (later: update by hand)
+```
+
+Such a box never updates on its own: automatic updates only come from
+Asgard. Run `bifrost install <pkg> --github` again whenever you want the
+newest release.
+
 Install prints the settings it carried over from the old copy into
 `node.cfg`; check the node ID is right. It also switches `/home/.shrc` to
 `bifrost run <program>` (old file kept as `.shrc.bak`) and disables matching
@@ -88,6 +108,7 @@ lines in `/home/autorun.lua`.
 |---|---|
 | `bifrost status` | installed versions, rolled-back versions, recent log |
 | `bifrost install <pkg>` | install/adopt a package from Asgard |
+| `bifrost install <pkg> --github` | same, straight from GitHub (boxes off Asgard's network; needs an internet card) |
 | `bifrost rollback <pkg>` | put the previous version back by hand |
 | `bifrost key <hex>` | store the signing key |
 | `rc asgard status` / `check` | Asgard's release, slot, hold flag / check GitHub now |

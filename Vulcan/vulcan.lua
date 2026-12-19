@@ -44,9 +44,11 @@ local CFG = {
   -- Safety thresholds
   -- NOTE: the DEHP produces constant geothermal heat — there is no variable
   -- heat level to monitor. Safety is based entirely on fluid levels.
-  -- EHX overheat: some overflow (8kL/s) is normal at full capacity.
-  -- Only scram if overflow exceeds this — indicates a real fluid/loop problem.
-  OVERHEAT_SCRAM_L = 20000,  -- L/s; set 0 to disable
+  -- EHX overheat: RETIRED (2026-12, Claude Opus 5.5). The number this read
+  -- ("Overheated Threshold") is the recipe's superheat threshold, not an
+  -- overflow, so it never measured overheating. Off by default; kept only
+  -- so old node.cfg files with this key still load.
+  OVERHEAT_SCRAM_L = 0,  -- L/s; 0 = off
   -- Coolant: top up to ~1.2M L before deployment; thresholds match Skala.
   COOL_WARN_L   = 1000000,
   COOL_SCRAM_L  =  250000,
@@ -92,6 +94,7 @@ local hook do
   hook = (okH and type(h) == "table" and h.active) and h or nil
 end
 local PVER = hook and hook.version() or nil
+local PLABEL = hook and hook.label and hook.label() or nil   -- "6.1" for screens
 local updateExit = false
 -- Restarted by Bifrost after an update (never after a reboot): keep the
 -- same mode and SCRAM state instead of latching BOOT SCRAM. The machine
@@ -196,6 +199,12 @@ local GT_EN = {
   ["GT5U.multiblock.energy.fmt"]         = "Stored Energy: %s EU / %s EU",
   ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
   ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
+  ["GT5U.multiblock.Progress.fmt.s"]     = "Progress: %ss / %ss",
+  -- GoodGenerator extreme heat exchanger (2.9.2). The "threshold" is the
+  -- running recipe's superheat threshold (0 when idle), NOT an overflow
+  -- amount, per MTEExtremeHeatExchanger.getInfoData. (2026-12, Claude Opus 5.5)
+  ["gg.infodata.xhe.steam_output"]       = "Steam Output is equal to %s EU/t",
+  ["gg.infodata.xhe.threshold"]          = "Superheat threshold: %s",
   ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
   -- Lapotronic supercapacitor (kekztech), as sent by 2.9.2
   ["kekztech.infodata.operational_data"] = "Operational Data:",
@@ -815,11 +824,19 @@ local function collectHX()
         for _, line in ipairs(info) do
           local clean = stripColor(line)
           local cl = clean:lower()
-          if cl:find("maintenance", 1, true) then
+          -- 2.9.2 heat exchangers say "Problems: N  Efficiency: ..." and
+          -- never use the word maintenance. (2026-12, Claude Opus 5.5)
+          local np = cl:match("problems:%s*(%d+)")
+          if np then
+            hx.maint = tonumber(np) > 0
+          elseif cl:find("maintenance", 1, true) then
             hx.maint = cl:find("needs", 1, true) ~= nil
           end
-          -- "Steam Output is equal to X EU/t"
+          -- "Steam Output is equal to X EU/t" (old) / "Currently uses (in
+          -- steam): X EU/t" (2.9.2). An idle exchanger reports a negative
+          -- number, and parseSensor drops the sign, so count that as 0.
           local s = parseSensor({line}, "steam output") or parseSensor({line}, "(in steam)")
+          if s and cl:find("[:%s]%-%d") then s = 0 end
           if s then totalSteamOut = totalSteamOut + s end
           -- "Overheated Threshold: X L/s"  (> 0 = heat overflow)
           local o = parseSensor({line}, "overheated threshold")
@@ -1046,7 +1063,7 @@ local function buildStatePacket()
   for _, td in ipairs(turbD) do euOut = euOut + (td.eu or 0) end
 
   local pkt = {
-    type="state", id=CFG.NODE_ID, ntype="dehp", ver=1, pver=PVER,
+    type="state", id=CFG.NODE_ID, ntype="dehp", ver=1, pver=PVER, plabel=PLABEL,
     scram=scram, smsg=smsg, mode=mode, rxOn=rxOn,
     euOut=euOut, euIn=rxD.euIn,
     hxOn=hxD.active, hxSteam=hxD.steamOut, hxOverheat=hxD.overheat,

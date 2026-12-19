@@ -5,6 +5,9 @@ Written by Claude (Opus 5.5, Anthropic), directed by DestroOmega.
 
     python tools/release.py keygen     make the signing key (once)
     python tools/release.py            build manifest.lua + dist/bifrost-boot.lua
+    python tools/release.py --major colossus [more names]
+                                       same, but those packages go up a
+                                       major version (6.3 -> 7.0)
     python tools/release.py check      re-verify manifest.lua against the files
 
 Then commit and push with GitHub Desktop. Asgard picks the release up on its
@@ -17,6 +20,12 @@ Every OC box needs the same key once:  bifrost key <the 64 hex characters>
 Versioning is automatic: a package's version goes up by one whenever any of
 its files (or its definition in packages.json) changes. Packages you didn't
 touch keep their number, so their boxes don't update.
+
+Two numbers per package:
+  ver    plain counter Bifrost compares to decide "is this newer?" (never
+         changes meaning, so older boxes keep updating correctly)
+  label  what people read, "major.minor": minor goes up on its own with
+         every change, major only when you say --major. Shown on screens.
 """
 import hashlib, hmac, json, os, re, secrets, sys
 
@@ -181,7 +190,7 @@ def cmd_keygen():
     print("\nKeep it out of the repo (it is .gitignored, and stored outside it).")
 
 
-def cmd_build():
+def cmd_build(major_for=()):
     key = load_key()
     pk = build_packages()
     state = {"release": 0, "packages": {}}
@@ -189,19 +198,31 @@ def cmd_build():
         with open(STATE) as f:
             state = json.load(f)
     changed = []
+    unknown = [n for n in major_for if n not in pk]
+    if unknown:
+        sys.exit("--major: no package called " + ", ".join(unknown))
     for name, p in pk.items():
         old = state["packages"].get(name)
         d = digest(p)
         if old is None:
-            ver = 1
-            changed.append(f"{name} v1 (new)")
-        elif old["digest"] != d:
-            ver = old["ver"] + 1
-            changed.append(f"{name} v{old['ver']} -> v{ver}")
+            ver, major, minor = 1, 1, 0
+            changed.append(f"{name} 1.0 (new)")
         else:
+            # Packages from before labels existed start from "<ver>.0".
+            major = old.get("major", old["ver"])
+            minor = old.get("minor", 0)
             ver = old["ver"]
+            if old["digest"] != d:
+                ver += 1
+                was = f"{major}.{minor}"
+                if name in major_for: major, minor = major + 1, 0
+                else: minor += 1
+                changed.append(f"{name} {was} -> {major}.{minor}")
+            elif name in major_for:
+                print(f"note: {name} has no changes, so --major does nothing for it")
         p["ver"] = ver
-        state["packages"][name] = {"ver": ver, "digest": d}
+        p["label"] = f"{major}.{minor}"
+        state["packages"][name] = {"ver": ver, "digest": d, "major": major, "minor": minor}
     for gone in set(state["packages"]) - set(pk):
         del state["packages"][gone]
         changed.append(f"{gone} removed")
@@ -242,6 +263,11 @@ def cmd_check():
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
-    {"keygen": cmd_keygen, "build": cmd_build, "check": cmd_check}.get(
-        cmd, lambda: sys.exit(__doc__))()
+    args = sys.argv[1:]
+    if args and args[0] == "--major":
+        if len(args) < 2: sys.exit("--major needs at least one package name")
+        cmd_build(tuple(args[1:]))
+    else:
+        cmd = args[0] if args else "build"
+        {"keygen": cmd_keygen, "build": cmd_build, "check": cmd_check}.get(
+            cmd, lambda: sys.exit(__doc__))()

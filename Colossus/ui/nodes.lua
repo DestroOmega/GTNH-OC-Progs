@@ -152,7 +152,7 @@ function M.draw()
     -- Type
     sfg(C.dim)
     -- type plus the installed version (sent by nodes run under Bifrost)
-    local vs = (st and st.pver) and (" v" .. tostring(st.pver)) or ""
+    local vs = st and (st.plabel or st.pver) and (" v" .. tostring(st.plabel or st.pver)) or ""
     gs(22, row, rpad((n and n.ntype or "?"):sub(1, 15 - #vs) .. vs, 15))
 
     -- Status

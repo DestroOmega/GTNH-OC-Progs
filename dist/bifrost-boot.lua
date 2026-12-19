@@ -511,6 +511,14 @@ function C.installedVer(state, name)
   return p and p.ver or nil
 end
 
+-- What people read, e.g. "6.1". Releases from before labels existed have
+-- none, so fall back to the plain counter. (2026-12, Claude Opus 5.5)
+function C.installedLabel(state, name)
+  local p = state.packages[name]
+  if not p then return nil end
+  return p.label or (p.ver and tostring(p.ver)) or nil
+end
+
 -- ------------------------------------------------------------
 -- Heimdall: check a manifest's signature, then (and only then) read it
 -- ------------------------------------------------------------
@@ -696,7 +704,7 @@ function C.install(state, name, pkgDef)
   end
   local files = {}
   for _, f in ipairs(pkgDef.files or {}) do files[#files+1] = f.dst end
-  state.packages[name] = { ver = pkgDef.ver, files = files,
+  state.packages[name] = { ver = pkgDef.ver, label = pkgDef.label, files = files,
                            entry = pkgDef.entry, kind = pkgDef.kind,
                            needs = pkgDef.needs, service = pkgDef.service,
                            prevVer = prev and prev.ver or nil }
@@ -914,6 +922,12 @@ local log = function(m) end
 function hook.version()
   local st = C.loadState()
   return C.installedVer(st, S.pkg)
+end
+
+-- Human-readable version, "major.minor" (falls back to the plain number).
+function hook.label()
+  local st = C.loadState()
+  return C.installedLabel(st, S.pkg)
 end
 
 -- Version this program will become once the pending update installs.
@@ -1432,14 +1446,14 @@ function M.install(name, legacyPath, githubBase)
   for _, n in ipairs(list) do
     local p = body.packages[n]
     if C.installedVer(state, n) ~= p.ver then
-      out(("downloading %s v%s (%d files)"):format(n, tostring(p.ver), #p.files))
+      out(("downloading %s v%s (%d files)"):format(n, p.label or tostring(p.ver), #p.files))
       local okS, w4 = C.stage(n, p, src.file)
       if not okS then out(w4); return false end
       local okI, w5 = C.install(state, n, p)
       if not okI then out(w5); return false end
-      out(("installed %s v%s"):format(n, tostring(p.ver)))
+      out(("installed %s v%s"):format(n, p.label or tostring(p.ver)))
     else
-      out(("%s v%s already installed"):format(n, tostring(p.ver)))
+      out(("%s v%s already installed"):format(n, p.label or tostring(p.ver)))
     end
   end
   state.release = math.max(state.release or 0, body.release or 0)
@@ -1470,7 +1484,7 @@ function M.status()
   table.sort(names)
   for _, n in ipairs(names) do
     local r = state.packages[n]
-    out(("  %-12s v%-4s %s%s"):format(n, tostring(r.ver), r.kind or "",
+    out(("  %-12s v%-6s %s%s"):format(n, r.label or tostring(r.ver), r.kind or "",
       state.bad[n] and ("  (v" .. state.bad[n] .. " was rolled back)") or ""))
   end
   local logText = U.read(C.LOG)

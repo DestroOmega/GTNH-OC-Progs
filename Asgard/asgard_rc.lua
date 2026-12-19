@@ -49,7 +49,7 @@ function status()
   print("release : " .. tostring(st.body and st.body.release or "none cached"))
   if st.body then
     for name, p in pairs(st.body.packages or {}) do
-      print(("  %-12s v%s"):format(name, tostring(p.ver)))
+      print(("  %-12s v%s"):format(name, p.label or tostring(p.ver)))
     end
   end
   print("slot    : " .. (st.slot and (st.slot.box .. (" (%ds left)"):format(math.floor(st.slot["until"] - now))) or "free"))

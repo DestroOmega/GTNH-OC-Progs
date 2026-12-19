@@ -67,6 +67,12 @@ function hook.version()
   return C.installedVer(st, S.pkg)
 end
 
+-- Human-readable version, "major.minor" (falls back to the plain number).
+function hook.label()
+  local st = C.loadState()
+  return C.installedLabel(st, S.pkg)
+end
+
 -- Version this program will become once the pending update installs.
 function hook.target()
   if not S.staged then return nil end

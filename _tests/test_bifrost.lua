@@ -119,4 +119,14 @@ check("Colossus hold blocks a new slot", slot("C", nil, 1001).ok == false)
 check("a stale hold stops counting", slot("C", nil, 1000 + S.HOLD_FRESH + 1).ok == true)
 check("lease expires if never released", slot("D", nil, 1000 + S.HOLD_FRESH + 1 + S.LEASE_S + 1).ok == true)
 
+-- Version labels (2026-12, Claude Opus 5.5): "major.minor" for people,
+-- falling back to the plain counter for installs from before labels.
+do
+  local st = { packages = { a = { ver = 9, label = "7.2" }, b = { ver = 4 } } }
+  check("label: shown when the release had one", C.installedLabel(st, "a") == "7.2")
+  check("label: old install falls back to the number", C.installedLabel(st, "b") == "4")
+  check("label: missing package is nil", C.installedLabel(st, "zz") == nil)
+  check("label: Bifrost still compares the counter", C.installedVer(st, "a") == 9)
+end
+
 for _, r in ipairs(results) do print(r) end
