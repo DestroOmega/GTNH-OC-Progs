@@ -3,9 +3,10 @@ local M = dofile("ocmock.lua")
 M.install(DIR .. "/?.lua")
 local drawn = 0
 local statusCol = {}   -- text drawn in the NODES status column (x=38)
+local anyText = {}     -- every string drawn anywhere
 local gpu = { maxResolution=function() return 160, 50 end, setResolution=function() end,
   setForeground=function() end, setBackground=function() end,
-  set=function(x,y,s) assert(type(s)=="string","gs non-string"); drawn = drawn + 1; if x == 38 then statusCol[s] = true end; if s:find("failed to load") or s:find("Unknown node") then print("UI MSG:", s) end end,
+  set=function(x,y,s) assert(type(s)=="string","gs non-string"); drawn = drawn + 1; anyText[s] = true; if x == 38 then statusCol[s] = true end; if s:find("failed to load") or s:find("Unknown node") then print("UI MSG:", s) end end,
   fill=function(x,y,w,h,c) assert(w>=0 and h>=0, ("fill neg %d %d"):format(w,h)) end }
 -- VRAM buffer API (T3 GPU): the UI draws off-screen and blits once per frame.
 local activeBuf, blits, freed = 0, 0, 0
@@ -19,7 +20,7 @@ shared.running, shared.ready = true, true
 shared.stats = { raw={ t={}, net={}, inn={}, out={} }, maxRaw=900, summary={}, hourly={}, daily={}, maxSumm=96, maxHourly=168, maxDaily=30, peakIn=1, peakOut=1, peakNet=1 }
 local R = shared.stats.raw
 for i=1,50 do R.t[i], R.net[i], R.inn[i], R.out[i] = i, (i%7-3)*1000, 5000, 4000 end
-shared.cap = { stored=5e9, cap=1e10, pct=0.5, inn=5000, out=4000, net=1000, online=true }
+shared.cap = { stored=5e9, cap=1e10, pct=0.5, inn=5000, out=4000, net=1000, online=true, maint=true, maintKnown=true }
 shared.alerts, shared.log, shared.commands, shared.order, shared.nodes = {}, {}, {}, {}, {}
 shared.ui = { tab="NODES", scroll=0, logScroll=0, logFilter="ALL", logSrc="ALL", nodeSort="priority", statsRange="15M", dirty=true }
 local function node(id, ntype, st) shared.nodes[id] = { id=id, ntype=ntype, cfg={label=id, priority=1, cap_on=0.4, cap_off=0.8, group="baseload"}, lastSeen=0, state=st }; table.insert(shared.order, id) end
@@ -48,3 +49,4 @@ print((shared.nodes["skala_1"].cfg.label == "skala_1q" and "PASS " or "FAIL ") .
 
 print((statusCol["MAINT   "] and "PASS " or "FAIL ") .. "node needing maintenance shows MAINT in the list")
 print((statusCol["RUNNING "] and "PASS " or "FAIL ") .. "healthy running node still shows RUNNING")
+print((anyText["[MAINT]"] and "PASS " or "FAIL ") .. "supercap needing maintenance shows [MAINT] on the strip")

@@ -90,11 +90,66 @@ end
 -- ============================================================
 --  COLOR CODE STRIPPING
 -- ============================================================
+-- GT 2.9.2 sensor lines come as translation keys, not English:
+--   "GT5U.infodata.turbine.dmg\\§c60§r"  =  "Turbine Damage: 60 %"
+-- gtText turns them back into GregTech's own English so every keyword match
+-- below keeps working. Keys it doesn't know become "turbine flow: 14,400 s"
+-- (the key's words, then the values), so nothing silently vanishes.
+-- (2026-12, Claude Opus 5.5)
+local GT_EN = {
+  ["GT5U.infodata.turbine.dmg"]          = "Turbine Damage: %s %%",
+  ["GT5U.infodata.turbine.efficiency"]   = "Current Speed: %s %%",
+  ["GT5U.infodata.turbine.output"]       = "%s: %s EU/t",
+  ["GT5U.infodata.turbine.fuel"]         = "Fuel Remaining: %s",
+  ["GT5U.infodata.turbine.flow"]         = "Optimal Flow: %s/%s (%s)",
+  ["GT5U.infodata.turbine.flow.t"]       = "Optimal Flow: %s/t (%s)",
+  ["GT5U.infodata.turbine.flow.s"]       = "Optimal Flow: %s/s (%s)",
+  ["GT5U.infodata.turbine.energy"]       = "Stored Energy: %s EU / %s EU",
+  ["GT5U.infodata.turbine.pollution"]    = "Pollution reduced to: %s %%",
+  ["GT5U.infodata.energy"]               = "Stored Energy: %s EU / %s EU",
+  ["GT5U.infodata.lhe.steam"]            = "Currently uses (in steam): %s EU/t",
+  ["GT5U.infodata.lhe.superheated"]      = "Superheated: %s",
+  ["GT5U.infodata.lhe.threshold"]        = "Superheated threshold: %s",
+  ["GT5U.infodata.engine.consumption"]   = "Fuel Consumption: %s/t",
+  ["GT5U.infodata.engine.efficiency"]    = "Current Efficiency: %s %%",
+  ["GT5U.infodata.engine.fuel_remaining"]= "Fuel Remaining: %s",
+  ["GT5U.infodata.engine.output"]        = "Current Output: %s EU/t",
+  ["GT5U.infodata.engine.value"]         = "Fuel Value: %s EU/%s",
+  ["GT5U.multiblock.energy.fmt"]         = "Stored Energy: %s EU / %s EU",
+  ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
+  ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
+  ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
+}
+local function gtText(s)
+  if type(s) ~= "string" then return "" end
+  local key, rest = s:match("^%s*(GT5U%.[%w%._]+)\\+(.*)$")
+  if not key then
+    key = s:match("^%s*(GT5U%.[%w%._]+)%s*$")
+    if not key then return s end
+    rest = ""
+  end
+  local args = {}
+  if rest ~= "" then
+    for a in (rest .. "\\"):gmatch("(.-)\\+") do args[#args + 1] = a end
+  end
+  local tpl = GT_EN[key]
+  if not tpl then
+    local words = key:gsub("^GT5U%.", ""):gsub("^infodata%.", ""):gsub("[%._]", " ")
+    return #args > 0 and (words .. ": " .. table.concat(args, " ")) or words
+  end
+  local i = 0
+  local out = tpl:gsub("%%%%", "\1"):gsub("%%(%d*)%$?s", function(n)
+    i = i + 1
+    return args[tonumber(n) or i] or ""
+  end)
+  return (out:gsub("\1", "%%"))
+end
+
 local function stripColor(s)
   -- "§" is two bytes in UTF-8; inside a [class] it matched one byte + the
   -- next byte, leaving the color-code char behind (digit codes like §6
   -- then merged into numbers). Match the full "§" literal instead.
-  return (s:gsub("§.", ""):gsub("%$.", ""))
+  return (gtText(s):gsub("§.", ""):gsub("%$.", ""))
 end
 
 -- ============================================================
@@ -126,14 +181,28 @@ local function parseTimeString(lines)
   return nil
 end
 
+-- -> true (needs maintenance), false (fine), nil (no maintenance info at all)
+-- Reads every wording GregTech uses: "Maintenance Status: Working perfectly",
+-- "No Maintenance issues" / "Needs Maintenance", and "Problems: N".
+-- (2026-12, Claude Opus 5.5: was "Maintenance Status" only, and silently
+-- said "fine" when that line was missing.)
 local function parseMaintenance(lines)
+  local found = nil
   for _, line in ipairs(lines) do
-    local clean = stripColor(line)
-    if clean:find("Maintenance Status", 1, true) then
-      return not clean:find("Working perfectly", 1, true)
+    local clean = stripColor(line):lower()
+    local probs = clean:match("problems:%s*(%d+)")
+    if probs then
+      if tonumber(probs) > 0 then return true end
+      found = false
+    elseif clean:find("maintenance", 1, true) then
+      if clean:find("working perfectly", 1, true) or clean:find("no maintenance", 1, true) then
+        found = false
+      else
+        return true
+      end
     end
   end
-  return false
+  return found
 end
 
 -- ============================================================
@@ -152,6 +221,7 @@ local function collectCap()
   local passiveLoss = 0
   local timeStr = nil
   local needsMaint = false
+  local maintKnown = false
   -- rawCap tracks capacity before the max(cap,1) floor so we can tell
   -- whether sensors actually returned useful data.
   local rawCap = 0
@@ -171,7 +241,9 @@ local function collectCap()
       passiveLoss = passiveLoss +
         (parseSensorNumber(info, "Passive Loss:") or 0)
       if not timeStr then timeStr = parseTimeString(info) end
-      if parseMaintenance(info) then needsMaint = true end
+      local m = parseMaintenance(info)
+      if m ~= nil then maintKnown = true end
+      if m then needsMaint = true end
     end
 
     -- Fallback to direct API if sensor parse failed
@@ -221,6 +293,7 @@ local function collectCap()
   d.passiveLoss = passiveLoss
   d.timeStr     = timeStr
   d.maint       = needsMaint
+  d.maintKnown  = maintKnown
 end
 
 -- ============================================================

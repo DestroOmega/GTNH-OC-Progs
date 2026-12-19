@@ -352,6 +352,14 @@ local function drawGlobalStrip()
     if d.timeStr then
       sfg(ccol) gs(76, STRIP_Y, d.timeStr:sub(1, 20))
     end
+    -- Maintenance tag at the right end of the bar: amber [MAINT] when the
+    -- supercap needs it, grey MAINT? when it reports nothing either way.
+    local mx = 56 + (W - 90) - 8
+    if d.maint then
+      sfg(C.warn) gs(mx, STRIP_Y, "[MAINT]")
+    elseif d.maintKnown == false then
+      sfg(C.dim) gs(mx, STRIP_Y, " MAINT?")
+    end
   end
 
   -- Net EU/t — fixed width fields to prevent truncation

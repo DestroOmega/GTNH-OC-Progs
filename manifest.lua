@@ -1,4 +1,4 @@
---HMAC 7cca1c3ca472a95f311f5cc381a024e9ba8991d10fedeb9df3a27d0491f1527f
+--HMAC d1e77ee26b3e979314a85f9d0190c3d384249891905276ddf74ba17e0e922764
 {
   packages = {
     asgard = {
@@ -92,8 +92,8 @@
         },
         {
           dst = "/usr/lib/colossus/control.lua",
-          sha = "fc66faa2a23541e6cd4dac19bbc16826d8cf9d1ad2b6be6e7f6b8fcb901902f2",
-          size = 26021,
+          sha = "861fcb5914d54b429b2a14e40ab4b5d24105bbcc22e61eeec7e9cab2c0de732b",
+          size = 29467,
           src = "Colossus/control.lua"
         },
         {
@@ -110,8 +110,8 @@
         },
         {
           dst = "/usr/lib/colossus/ui/init.lua",
-          sha = "0019766295e7f0cec75635bfc8172b981416a4816f02d44f705b1f84d6c9cbe7",
-          size = 20757,
+          sha = "5c1bc1404f9080e95104799feefd7559f7215b969e152142afef24a4ed4ec055",
+          size = 21094,
           src = "Colossus/ui/init.lua"
         },
         {
@@ -152,7 +152,7 @@
       needs = {
         "bifrost"
       },
-      ver = 6
+      ver = 7
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
@@ -355,5 +355,5 @@
       ver = 3
     }
   },
-  release = 8
+  release = 9
 }
