@@ -1,4 +1,4 @@
---HMAC d1e77ee26b3e979314a85f9d0190c3d384249891905276ddf74ba17e0e922764
+--HMAC 2a120ccdb9b6028c8fe471d11560b806fbc33b8c565362fe42964c6673d00dc5
 {
   packages = {
     asgard = {
@@ -92,8 +92,8 @@
         },
         {
           dst = "/usr/lib/colossus/control.lua",
-          sha = "861fcb5914d54b429b2a14e40ab4b5d24105bbcc22e61eeec7e9cab2c0de732b",
-          size = 29467,
+          sha = "2f2a4430795f4685c27755065bcc0c64db3781d54198bee60f241c46d0978ad2",
+          size = 32129,
           src = "Colossus/control.lua"
         },
         {
@@ -152,15 +152,15 @@
       needs = {
         "bifrost"
       },
-      ver = 7
+      ver = 8
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
       files = {
         {
           dst = "/usr/bin/icarus.lua",
-          sha = "dc1770aa4c434ce1f30aa29c9c9dfcb1b0bed4dc20dad65836ba3943fe04cb85",
-          size = 18720,
+          sha = "dc16db283664a3f4d983a3af4cd2f4052f407ef1f888181119981f44b2759163",
+          size = 21074,
           src = "Icarus/lce.lua"
         }
       },
@@ -184,7 +184,7 @@
           "TICK_S"
         }
       },
-      ver = 3
+      ver = 4
     },
     mimir = {
       files = {
@@ -227,8 +227,8 @@
       files = {
         {
           dst = "/usr/bin/prometheus.lua",
-          sha = "d990c6470ee6bc4c35158f7e44905fd22af0048e170f562f94d5e68f0b6c3dba",
-          size = 20135,
+          sha = "f82a9a7d9c8a81607486b042bb788920f210a6b24294028429eec84faccb1819",
+          size = 22489,
           src = "Prometheus/reactor.lua"
         }
       },
@@ -255,7 +255,7 @@
           "REACTOR_ADDR"
         }
       },
-      ver = 3
+      ver = 4
     },
     skala = {
       entry = "/usr/bin/skala.lua",
@@ -274,8 +274,8 @@
         },
         {
           dst = "/usr/lib/skala/controller.lua",
-          sha = "966aff5ab98871697e2dede9df097231f3d0b8e976771e9964062141f5ae2f3a",
-          size = 46277,
+          sha = "71f01b2dc3e0e76d0838768bbae1d4e35e48698805e3b1409ef02bcf93e654af",
+          size = 48631,
           src = "Skala/controller.lua"
         },
         {
@@ -312,15 +312,15 @@
           "BLADE_CRIT"
         }
       },
-      ver = 3
+      ver = 4
     },
     vulcan = {
       entry = "/usr/bin/vulcan.lua",
       files = {
         {
           dst = "/usr/bin/vulcan.lua",
-          sha = "73e799c9f4a718bc3dd9686d8c6a0c3b5e59d7c4c7cbbad36924eed120f03442",
-          size = 45499,
+          sha = "10c31cea495cf7f8bd905e4c57cdfb3c0e658378802f5ccfb087d5041d2e55e9",
+          size = 47853,
           src = "Vulcan/vulcan.lua"
         }
       },
@@ -352,8 +352,8 @@
           "WATER_SCRAM_L"
         }
       },
-      ver = 3
+      ver = 4
     }
   },
-  release = 9
+  release = 10
 }

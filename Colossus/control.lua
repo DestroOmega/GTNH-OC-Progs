@@ -92,6 +92,7 @@ end
 -- ============================================================
 -- GT 2.9.2 sensor lines come as translation keys, not English:
 --   "GT5U.infodata.turbine.dmg\\§c60§r"  =  "Turbine Damage: 60 %"
+--   "kekztech.infodata.multi.maintenance_status.ok" (the supercap's mod)
 -- gtText turns them back into GregTech's own English so every keyword match
 -- below keeps working. Keys it doesn't know become "turbine flow: 14,400 s"
 -- (the key's words, then the values), so nothing silently vanishes.
@@ -119,13 +120,41 @@ local GT_EN = {
   ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
   ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
   ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
+  -- Lapotronic supercapacitor (kekztech), as sent by 2.9.2
+  ["kekztech.infodata.operational_data"] = "Operational Data:",
+  ["kekztech.infodata.multi.maintenance_status.ok"] = "Maintenance Status: Working perfectly",
+  ["kekztech.infodata.lapotronic_super_capacitor.eu_stored"]      = "EU Stored: %s EU",
+  ["kekztech.infodata.lapotronic_super_capacitor.used_capacity"]  = "Used Capacity: %s",
+  ["kekztech.infodata.lapotronic_super_capacitor.total_capacity"] = "Total Capacity: %s EU",
+  ["kekztech.infodata.lapotronic_super_capacitor.passive_loss"]   = "Passive Loss: %s EU/t",
+  ["kekztech.infodata.lapotronic_super_capacitor.eu_in"]          = "EU IN: %s EU/t",
+  ["kekztech.infodata.lapotronic_super_capacitor.eu_out"]         = "EU OUT: %s EU/t",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_in.sec"]  = "Avg EU In: %s (last %s seconds)",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_out.sec"] = "Avg EU Out: %s (last %s seconds)",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_in.min5"] = "Avg EU In: %s (last 5 minutes)",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_out.min5"]= "Avg EU Out: %s (last 5 minutes)",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_in.hour1"]= "Avg EU In: %s (last 1 hour)",
+  ["kekztech.infodata.lapotronic_super_capacitor.avg_eu_out.hour1"]="Avg EU Out: %s (last 1 hour)",
+  ["kekztech.infodata.lapotronic_super_capacitor.time_to.empty"]  = "Time to Empty: %s",
+  ["kekztech.infodata.lapotronic_super_capacitor.time_to.full"]   = "Time to Full: %s",
+  ["kekztech.infodata.lapotronic_super_capacitor.wireless_mode.disabled"] = "Wireless mode: disabled",
+  ["kekztech.infodata.lapotronic_super_capacitor.wireless_mode.enabled"]  = "Wireless mode: enabled",
+  ["kekztech.infodata.lapotronic_super_capacitor.capacitors"]     = "Capacitors (%s): %s",
+  ["kekztech.infodata.lapotronic_super_capacitor.wireless_eu"]    = "Wireless EU: %s",
 }
+-- A key is a dotted name from GregTech ("GT5U.") or any mod's "infodata"
+-- set; plain English lines never look like that.
+local function gtKey(s)
+  local k = s:match("^%s*([%w_]+%.[%w%._]+)")
+  if k and (k:find("^GT5U%.") or k:find("%.infodata%.")) then return k end
+end
 local function gtText(s)
   if type(s) ~= "string" then return "" end
-  local key, rest = s:match("^%s*(GT5U%.[%w%._]+)\\+(.*)$")
-  if not key then
-    key = s:match("^%s*(GT5U%.[%w%._]+)%s*$")
-    if not key then return s end
+  local key = gtKey(s)
+  if not key then return s end
+  local rest = s:match("^%s*[%w%._]+\\+(.*)$")
+  if not rest then
+    if not s:match("^%s*[%w%._]+%s*$") then return s end   -- key then junk: leave it
     rest = ""
   end
   local args = {}
@@ -134,7 +163,7 @@ local function gtText(s)
   end
   local tpl = GT_EN[key]
   if not tpl then
-    local words = key:gsub("^GT5U%.", ""):gsub("^infodata%.", ""):gsub("[%._]", " ")
+    local words = key:gsub("^GT5U%.", ""):gsub("^[%w_]+%.infodata%.", ""):gsub("^infodata%.", ""):gsub("[%._]", " ")
     return #args > 0 and (words .. ": " .. table.concat(args, " ")) or words
   end
   local i = 0
@@ -228,6 +257,7 @@ local function collectCap()
 
   for _, sc in ipairs(supercaps) do
     local stored, cap, inn, out = 0, 0, 0, 0
+    local gotIn, gotOut = false, false   -- did the 5 s averages actually parse?
 
     -- Primary: parse sensor info for accurate current values
     local ok, info = pcall(sc.getSensorInformation)
@@ -236,8 +266,10 @@ local function collectCap()
       cap    = parseSensorNumber(info, "Total Capacity:") or cap
       -- Use 5-second averages — per-tick values thrash the debounce timers
       -- "Avg EU In:" first match = 5s average (appears before 5min/1h)
-      inn    = parseSensorNumber(info, "Avg EU In:")  or inn
-      out    = parseSensorNumber(info, "Avg EU Out:") or out
+      local pi = parseSensorNumber(info, "Avg EU In:")
+      local po = parseSensorNumber(info, "Avg EU Out:")
+      if pi then inn, gotIn = pi, true end
+      if po then out, gotOut = po, true end
       passiveLoss = passiveLoss +
         (parseSensorNumber(info, "Passive Loss:") or 0)
       if not timeStr then timeStr = parseTimeString(info) end
@@ -256,10 +288,12 @@ local function collectCap()
         pcall(function() cap = sc.getEUMaxStored() end)
       end
     end
-    if inn == 0 then
+    -- Only when the 5 s average couldn't be read at all: a real 0 average
+    -- must stay 0, not be swapped for the jumpy near-instant API value.
+    if not gotIn then
       pcall(function() inn = sc.getAverageElectricInput() end)
     end
-    if out == 0 then
+    if not gotOut then
       pcall(function() out = sc.getAverageElectricOutput() end)
     end
 
