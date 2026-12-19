@@ -1,4 +1,4 @@
---HMAC 1bb6321bf39c23ee24c58513ba760962316988de72c210bffc8bf8c52d397135
+--HMAC 4d58a3693a27a5776c8c0f1cc8e56381707920d86acf17da6b8fae3b68ae1a2a
 {
   packages = {
     asgard = {
@@ -92,8 +92,8 @@
         },
         {
           dst = "/usr/lib/colossus/control.lua",
-          sha = "74edbf7235fa3553c1bdfbca34d8316dea888941d304764d603e406e5a24a290",
-          size = 25927,
+          sha = "fc66faa2a23541e6cd4dac19bbc16826d8cf9d1ad2b6be6e7f6b8fcb901902f2",
+          size = 26021,
           src = "Colossus/control.lua"
         },
         {
@@ -152,7 +152,7 @@
       needs = {
         "bifrost"
       },
-      ver = 4
+      ver = 5
     },
     icarus = {
       entry = "/usr/bin/icarus.lua",
@@ -185,6 +185,42 @@
         }
       },
       ver = 2
+    },
+    mimir = {
+      files = {
+        {
+          dst = "/usr/bin/mimir.lua",
+          sha = "9b23437925efab41ba7ede602030c9ffad3da7f9d9806c9b62e312e1f293f495",
+          size = 11068,
+          src = "Mimir/mimir.lua"
+        },
+        {
+          dst = "/usr/lib/mimir/json.lua",
+          sha = "bcbb8cf80432b4d800fcf575684d24e12c2175b829b0a5e85d466cf957b681a3",
+          size = 4017,
+          src = "Mimir/lib/mimir/json.lua"
+        },
+        {
+          dst = "/usr/lib/mimir/net.lua",
+          sha = "9f648880fdec349c4f8d3681b8f06256cfa8499b14e380432a95727b15f6f630",
+          size = 3773,
+          src = "Mimir/lib/mimir/net.lua"
+        },
+        {
+          dst = "/usr/lib/mimir/sources.lua",
+          sha = "372964709eaad2af7dc890b8dafc1f700b9780d71fe37ea035a576e82727b491",
+          size = 7759,
+          src = "Mimir/lib/mimir/sources.lua"
+        },
+        {
+          dst = "/usr/lib/mimir/view.lua",
+          sha = "8e4eed9b2335fa713ce67a30b4c212f2f55c179e613c93a21bf9111200f3934b",
+          size = 8364,
+          src = "Mimir/lib/mimir/view.lua"
+        }
+      },
+      kind = "lib",
+      ver = 1
     },
     prometheus = {
       entry = "/usr/bin/prometheus.lua",
@@ -319,5 +355,5 @@
       ver = 2
     }
   },
-  release = 6
+  release = 7
 }

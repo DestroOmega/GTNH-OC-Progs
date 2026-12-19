@@ -39,7 +39,7 @@ local CFG = {
   NET_WARN_EU       = -50000,   -- alert if net below this
   CAP_LOW_PCT       = 0.10,     -- alert if supercap below 10%
   -- Debounce timers (real seconds via computer.uptime())
-  PEAK_START_DELAY  = 30,  -- seconds of net-neg before starting peaking
+  PEAK_START_DELAY  = 10,  -- seconds of net-neg before starting peaking (was 30; 2026-12, Claude Opus 5.5: react sooner once the cap is already under its start line)
   PEAK_STOP_DELAY   = 30,  -- seconds of net-pos/covered before stopping peaking
   PEAK_SPOOL_S      = 90,  -- spool-up grace: ignore net-neg for backup this long after peaking starts
   BACKUP_START_DELAY= 30,  -- seconds of peaking+net-neg (post-spool) before starting backup

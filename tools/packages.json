@@ -113,5 +113,16 @@
     "files": [
       { "src": "Icarus/lce.lua", "dst": "/usr/bin/icarus.lua" }
     ]
+  },
+
+  "mimir": {
+    "kind": "lib",
+    "files": [
+      { "src": "Mimir/mimir.lua",              "dst": "/usr/bin/mimir.lua" },
+      { "src": "Mimir/lib/mimir/json.lua",     "dst": "/usr/lib/mimir/json.lua" },
+      { "src": "Mimir/lib/mimir/net.lua",      "dst": "/usr/lib/mimir/net.lua" },
+      { "src": "Mimir/lib/mimir/sources.lua",  "dst": "/usr/lib/mimir/sources.lua" },
+      { "src": "Mimir/lib/mimir/view.lua",     "dst": "/usr/lib/mimir/view.lua" }
+    ]
   }
 }

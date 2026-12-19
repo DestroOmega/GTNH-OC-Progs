@@ -9,12 +9,16 @@
       "ver": 4
     },
     "colossus": {
-      "digest": "9f1f6baeab7a40d5711a44eed552f5ff9d2363f59f2b6d8aa09d8a4e2e0a72f5",
-      "ver": 4
+      "digest": "94f0f3c8b148c4a8011c8b75663956b324f816238bb9f5983ebb4a308ccad8c8",
+      "ver": 5
     },
     "icarus": {
       "digest": "5941358c6aedc97575502a061920eb7a778a0c30b5f36e86cd70057f805e490e",
       "ver": 2
+    },
+    "mimir": {
+      "digest": "f8a411250e6c9e724a39e83e695ee01019972fa8930f952c03593227fda19bc6",
+      "ver": 1
     },
     "prometheus": {
       "digest": "bdfbc3085da3e92abf9e907b18114a6e4d2aad9749722301f14989bbedf2a1c9",
@@ -29,5 +33,5 @@
       "ver": 2
     }
   },
-  "release": 6
+  "release": 7
 }
