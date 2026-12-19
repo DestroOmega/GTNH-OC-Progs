@@ -167,7 +167,62 @@ end
 
 -- "§" is two bytes in UTF-8; the old [§$] class matched one byte + the next
 -- byte, leaving the color-code char behind (digit codes merged into numbers).
-local function stripColor(s) return (s:gsub("§.", ""):gsub("%$.", "")) end
+-- GT 2.9.2 sensor lines come as translation keys, not English:
+--   "GT5U.infodata.turbine.dmg\\§c60§r"  =  "Turbine Damage: 60 %"
+-- gtText turns them back into GregTech's own English so every keyword match
+-- below keeps working. Keys it doesn't know become "turbine flow: 14,400 s"
+-- (the key's words, then the values), so nothing silently vanishes.
+-- (2026-12, Claude Opus 5.5)
+local GT_EN = {
+  ["GT5U.infodata.turbine.dmg"]          = "Turbine Damage: %s %%",
+  ["GT5U.infodata.turbine.efficiency"]   = "Current Speed: %s %%",
+  ["GT5U.infodata.turbine.output"]       = "%s: %s EU/t",
+  ["GT5U.infodata.turbine.fuel"]         = "Fuel Remaining: %s",
+  ["GT5U.infodata.turbine.flow"]         = "Optimal Flow: %s/%s (%s)",
+  ["GT5U.infodata.turbine.flow.t"]       = "Optimal Flow: %s/t (%s)",
+  ["GT5U.infodata.turbine.flow.s"]       = "Optimal Flow: %s/s (%s)",
+  ["GT5U.infodata.turbine.energy"]       = "Stored Energy: %s EU / %s EU",
+  ["GT5U.infodata.turbine.pollution"]    = "Pollution reduced to: %s %%",
+  ["GT5U.infodata.energy"]               = "Stored Energy: %s EU / %s EU",
+  ["GT5U.infodata.lhe.steam"]            = "Currently uses (in steam): %s EU/t",
+  ["GT5U.infodata.lhe.superheated"]      = "Superheated: %s",
+  ["GT5U.infodata.lhe.threshold"]        = "Superheated threshold: %s",
+  ["GT5U.infodata.engine.consumption"]   = "Fuel Consumption: %s/t",
+  ["GT5U.infodata.engine.efficiency"]    = "Current Efficiency: %s %%",
+  ["GT5U.infodata.engine.fuel_remaining"]= "Fuel Remaining: %s",
+  ["GT5U.infodata.engine.output"]        = "Current Output: %s EU/t",
+  ["GT5U.infodata.engine.value"]         = "Fuel Value: %s EU/%s",
+  ["GT5U.multiblock.energy.fmt"]         = "Stored Energy: %s EU / %s EU",
+  ["GT5U.multiblock.problems.efficiency.fmt"] = "Problems: %s  Efficiency: %s",
+  ["GT5U.multiblock.recipesDone.fmt"]    = "Recipes Finished: %s",
+  ["GT5U.multiblock.scanner.energy"]     = "Stored Energy: %s EU / %s EU",
+}
+local function gtText(s)
+  if type(s) ~= "string" then return "" end
+  local key, rest = s:match("^%s*(GT5U%.[%w%._]+)\\+(.*)$")
+  if not key then
+    key = s:match("^%s*(GT5U%.[%w%._]+)%s*$")
+    if not key then return s end
+    rest = ""
+  end
+  local args = {}
+  if rest ~= "" then
+    for a in (rest .. "\\"):gmatch("(.-)\\+") do args[#args + 1] = a end
+  end
+  local tpl = GT_EN[key]
+  if not tpl then
+    local words = key:gsub("^GT5U%.", ""):gsub("^infodata%.", ""):gsub("[%._]", " ")
+    return #args > 0 and (words .. ": " .. table.concat(args, " ")) or words
+  end
+  local i = 0
+  local out = tpl:gsub("%%%%", "\1"):gsub("%%(%d*)%$?s", function(n)
+    i = i + 1
+    return args[tonumber(n) or i] or ""
+  end)
+  return (out:gsub("\1", "%%"))
+end
+
+local function stripColor(s) return (gtText(s):gsub("§.", ""):gsub("%$.", "")) end
 
 local function parseSensor(tbl, kw)
   if type(tbl) ~= "table" then return nil end
@@ -735,7 +790,7 @@ local function collectHX()
             hx.maint = cl:find("needs", 1, true) ~= nil
           end
           -- "Steam Output is equal to X EU/t"
-          local s = parseSensor({line}, "steam output")
+          local s = parseSensor({line}, "steam output") or parseSensor({line}, "(in steam)")
           if s then totalSteamOut = totalSteamOut + s end
           -- "Overheated Threshold: X L/s"  (> 0 = heat overflow)
           local o = parseSensor({line}, "overheated threshold")
@@ -759,7 +814,7 @@ local function collectTurbines()
   -- never sees a half-rebuilt list between os.sleep(0) yields.
   local newTurbD = {}
   for _, t in ipairs(devices.turbines) do
-    local d = { active=false, eu=0, blades=100, steam=0, maint=false }
+    local d = { active=false, eu=0, blades=nil, steam=0, maint=false }  -- blades stays nil if unreadable: never fake 100%
     local p = t.proxy
     if p then
       pcall(function() d.active = p.isMachineActive()    end)

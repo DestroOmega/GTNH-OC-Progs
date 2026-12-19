@@ -123,13 +123,14 @@ local function renderFission(n, st, y1, x1, dw)
     local row = y1+3+i
     local td  = turbs[i]
     if td then
-      local bc = (td.blades or 0)>=75 and C.good
-              or (td.blades or 0)>=40 and C.warn or C.crit
+      local bc = td.blades == nil and C.warn
+              or td.blades>=75 and C.good
+              or td.blades>=40 and C.warn or C.crit
       -- Label padded to 3 chars so LP1/LP2/HP1 etc. align cleanly
       sfg(C.fg) gs(x1+10, row, "[" .. rpad(td.label or "---", 3) .. "]")
       sfg(td.active and C.good or C.warn)
       gs(x1+17, row, rpad(td.active and "ON" or "OFF", 7))
-      sfg(bc)   gs(x1+25, row, rpad(("%.0f%%"):format(td.blades or 0), 8))
+      sfg(bc)   gs(x1+25, row, rpad(td.blades and ("%.0f%%"):format(td.blades) or "??", 8))
       sfg(C.fg) gs(x1+34, row, rpad(("%.0f EU/t"):format(td.eu or 0), 14))
                 gs(x1+49, row, rpad(("%.0f%%"):format(td.speed or 0), 9))
       sfg(td.maint and C.warn or C.dim)
@@ -357,12 +358,13 @@ local function renderDEHP(n, st, y1, x1, dw)
     local row = y1+3+i
     local td  = turbs[i]
     if td then
-      local bc = (td.blades or 0)>=75 and C.good
-              or (td.blades or 0)>=40 and C.warn or C.crit
+      local bc = td.blades == nil and C.warn
+              or td.blades>=75 and C.good
+              or td.blades>=40 and C.warn or C.crit
       sfg(C.fg) gs(x1+10, row, "[" .. rpad(td.label or "---", 3) .. "]")
       sfg(td.active and C.good or C.warn)
       gs(x1+17, row, rpad(td.active and "ON" or "OFF", 7))
-      sfg(bc)   gs(x1+25, row, rpad(("%.0f%%"):format(td.blades or 0), 8))
+      sfg(bc)   gs(x1+25, row, rpad(td.blades and ("%.0f%%"):format(td.blades) or "??", 8))
       sfg(C.fg) gs(x1+34, row, rpad(("%.0f EU/t"):format(td.eu or 0), 14))
                 gs(x1+49, row, rpad(("%.0f%%"):format(td.speed or 0), 9))
       sfg(td.maint and C.warn or C.dim)

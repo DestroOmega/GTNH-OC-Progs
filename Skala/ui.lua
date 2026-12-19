@@ -413,12 +413,13 @@ local function drawTurbines()
     local t  = shared.devices.turbines[i]
     local td = shared.turbD[i]
     if t and td then
-      local bc = (td.blades or 0)>=CCFG.BLADE_WARN and C.good or
-                 (td.blades or 0)>=CCFG.BLADE_CRIT and C.warn or C.crit
+      local bc = td.blades == nil and C.warn or
+                 td.blades>=CCFG.BLADE_WARN and C.good or
+                 td.blades>=CCFG.BLADE_CRIT and C.warn or C.crit
       sfg(C.fg) gs(1, row, "["..rpad(t.label,4).."]")
       sfg(td.active and C.good or C.warn)
       gs(9, row, rpad(td.active and "ON" or "OFF", 7))
-      sfg(bc)   gs(16, row, rpad(("%.0f%%"):format(td.blades or 0), 8))
+      sfg(bc)   gs(16, row, rpad(td.blades and ("%.0f%%"):format(td.blades) or "??", 8))
       sfg(C.fg) gs(24, row, rpad(("%.0f EU/t"):format(td.eu or 0), 14))
                 gs(38, row, rpad(("%.0f%%"):format(td.steam or 0), 9))
       sfg(td.maint and C.warn or C.dim)

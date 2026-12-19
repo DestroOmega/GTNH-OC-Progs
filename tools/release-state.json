@@ -9,29 +9,29 @@
       "ver": 4
     },
     "colossus": {
-      "digest": "94f0f3c8b148c4a8011c8b75663956b324f816238bb9f5983ebb4a308ccad8c8",
-      "ver": 5
+      "digest": "c5e8b913660c14c4714d31627c066321305b5cfbf1054e37fd944c8263fbf954",
+      "ver": 6
     },
     "icarus": {
-      "digest": "5941358c6aedc97575502a061920eb7a778a0c30b5f36e86cd70057f805e490e",
-      "ver": 2
+      "digest": "20178835cf3de3aa478f258b82f38f27e8195bc6a0d2704a35a1724bb08e9bb0",
+      "ver": 3
     },
     "mimir": {
       "digest": "f8a411250e6c9e724a39e83e695ee01019972fa8930f952c03593227fda19bc6",
       "ver": 1
     },
     "prometheus": {
-      "digest": "bdfbc3085da3e92abf9e907b18114a6e4d2aad9749722301f14989bbedf2a1c9",
-      "ver": 2
+      "digest": "b36707f61e9f2345e7bbd8dff96231c59010d51d47b823d2027235380bf3c4e7",
+      "ver": 3
     },
     "skala": {
-      "digest": "23d0d3d2f3e411fc3021d0d73693d283f5a2915c53799acdf4c9a6aa8d3e627d",
-      "ver": 2
+      "digest": "d0c9f3de5a3ed39cce100a2f310594dbf7a093de07a6fc59f2e8159b207b33dc",
+      "ver": 3
     },
     "vulcan": {
-      "digest": "7dd0bde568dde2da32b2bfb3673eb26edcaa5967e47c404a27c52a043ccb10a1",
-      "ver": 2
+      "digest": "164d8fe0359b96dcb2ad43ca7d746b080c6480046d1eeae711e1eb16c989e67e",
+      "ver": 3
     }
   },
-  "release": 7
+  "release": 8
 }
