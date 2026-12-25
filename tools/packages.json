@@ -44,7 +44,8 @@
       { "src": "Colossus/ui/status.lua",    "dst": "/usr/lib/colossus/ui/status.lua" },
       { "src": "Colossus/ui/config.lua",    "dst": "/usr/lib/colossus/ui/config.lua" },
       { "src": "Colossus/ui/stats_tab.lua", "dst": "/usr/lib/colossus/ui/stats_tab.lua" },
-      { "src": "Colossus/ui/log.lua",       "dst": "/usr/lib/colossus/ui/log.lua" }
+      { "src": "Colossus/ui/log.lua",       "dst": "/usr/lib/colossus/ui/log.lua" },
+      { "src": "Colossus/ui/splash.lua",    "dst": "/usr/lib/colossus/ui/splash.lua" }
     ]
   },
 
@@ -122,7 +123,31 @@
       { "src": "Mimir/lib/mimir/json.lua",     "dst": "/usr/lib/mimir/json.lua" },
       { "src": "Mimir/lib/mimir/net.lua",      "dst": "/usr/lib/mimir/net.lua" },
       { "src": "Mimir/lib/mimir/sources.lua",  "dst": "/usr/lib/mimir/sources.lua" },
-      { "src": "Mimir/lib/mimir/view.lua",     "dst": "/usr/lib/mimir/view.lua" }
+      { "src": "Mimir/lib/mimir/view.lua",     "dst": "/usr/lib/mimir/view.lua" },
+      { "src": "Mimir/lib/mimir/md.lua",       "dst": "/usr/lib/mimir/md.lua" }
+    ]
+  },
+  "muninn": {
+    "kind": "lib",
+    "files": [
+      { "src": "Muninn/muninn.lua",            "dst": "/usr/bin/muninn.lua" },
+      { "src": "Muninn/lib/muninn/core.lua",   "dst": "/usr/lib/muninn/core.lua" },
+      { "src": "Muninn/lib/muninn/client.lua", "dst": "/usr/lib/muninn/client.lua" }
+    ]
+  },
+  "courier": {
+    "kind": "lib",
+    "files": [
+      { "src": "Courier/courier.lua",          "dst": "/usr/bin/courier.lua" },
+      { "src": "Courier/lib/courier/core.lua", "dst": "/usr/lib/courier/core.lua" },
+      { "src": "Courier/drone.lua",            "dst": "/usr/share/courier/drone.lua" }
+    ]
+  },
+  "holo": {
+    "kind": "lib",
+    "files": [
+      { "src": "Holo/holo.lua",          "dst": "/usr/bin/holo.lua" },
+      { "src": "Holo/lib/holo/core.lua", "dst": "/usr/lib/holo/core.lua" }
     ]
   }
 }

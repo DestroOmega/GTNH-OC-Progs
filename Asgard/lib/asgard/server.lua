@@ -47,14 +47,28 @@ local st = {
 S.state = st
 
 local function hornPacket()
-  local pk = {}
+  local pk, pl = {}, {}
   if st.body then
-    for name, p in pairs(st.body.packages or {}) do pk[name] = p.ver end
+    for name, p in pairs(st.body.packages or {}) do pk[name] = p.ver; pl[name] = p.label end
   end
   return { t = "horn", release = st.body and st.body.release or 0,
-           mhash = st.mhash, pk = pk }
+           mhash = st.mhash, pk = pk, pl = pl }
 end
 S.hornPacket = hornPacket
+
+-- What Colossus shows in its header and NODES tab: the beacon plus who holds
+-- the update slot and whether the hold is on. Sent as a local signal every
+-- few seconds; nothing goes on the network. (2026-12, Claude Opus 5.5)
+function S.statusPacket(now)
+  now = now or computer.uptime()
+  local h = hornPacket()
+  h.t = "status"
+  if st.slot and now < st.slot["until"] then
+    h.slot, h.slotLeft = st.slot.box, math.floor(st.slot["until"] - now)
+  end
+  h.hold = S.holdActive(now)
+  return h
+end
 
 -- Load (or reload) the cached manifest from disk.
 function S.loadCached()
@@ -228,11 +242,15 @@ function S.start()
   -- Server thread: answers requests, sounds the horn.
   thread.create(function()
     local okT, errT = pcall(function()
-      local lastHorn = -math.huge
+      local lastHorn, lastStatus = -math.huge, -math.huge
       while ctl.running do
         local now = computer.uptime()
         if now - lastHorn >= HORN_S or ctl.hornNow then
           ctl.hornNow = false; lastHorn = now; horn()
+        end
+        if now - lastStatus >= 5 then
+          lastStatus = now
+          computer.pushSignal("asgard_status", P.enc(S.statusPacket(now)))
         end
         local ev, a, b, c, d, e = event.pull(1)
         local pkt, reply

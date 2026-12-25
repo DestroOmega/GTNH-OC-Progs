@@ -15,7 +15,8 @@ local function check(n, c) results[#results+1] = (c and "PASS " or "FAIL ") .. n
 local id = which == "prom" and "prometheus_1" or "icarus_1"
 local function send(cmd, seq) table.insert(sigq, {"modem_message","self","colossus",1337,0,
   ('{type="cmd",id=%q,cmd=%q,seq=%d,ver=1}'):format(id, cmd, seq)}) end
-local function query() table.insert(sigq, {"modem_message","self","colossus",1337,0,('{type="query",id=%q,ver=1}'):format(id)}) end
+local function query(tag) table.insert(sigq, {"modem_message","self","colossus",1337,0,
+  ('{type="query",id=%q,ver=1%s}'):format(id, tag and ',from="colossus"' or "")}) end
 local function lastState() for i = #M.sent, 1, -1 do if M.sent[i]:find('"state"') then return load("return "..M.sent[i])() end end end
 M.addDevice("modem", "modem", M.modem())
 local dev
@@ -47,6 +48,39 @@ M.at(20, function() local s = lastState(); check("device loss reported as SCRAM 
 M.at(21, function() M.devices[dev.address] = { type = which=="prom" and "reactor" or "gt_machine", proxy = dev } end)
 M.at(33, function() send("clr", 7); send("start", 8) end)
 M.at(36, function() check("re-found device and running", on()) end)
+-- 2.9.2 maintenance line (2026-12, Claude Opus 5.5): "Problems: 2" must
+-- show as maintenance needed.
+if which ~= "prom" then
+  M.at(36.5, function()
+    dev.getSensorInformation = function() return { "Fuel Remaining: 20,000 L",
+      "GT5U.multiblock.problems.efficiency.fmt\\\\2\\\\80.0 %" } end
+  end)
+  M.at(37.5, function() query() end)
+  M.at(38.5, function()
+    local s = lastState(); local e = s and s.engines and s.engines[1]
+    check("2.9.2 'Problems: 2' reported as maintenance", e and e.maint == true)
+  end)
+end
+-- Direct-to-Colossus (2026-12, Claude Opus 5.5): untagged packets (an older
+-- Colossus) leave the node broadcasting; one tagged query switches its logs
+-- and hellos to go straight to that address.
+M.at(22, function() query(true) end)
+M.at(38, function()
+  local before, afterB, afterU = 0, 0, 0
+  for _, h in ipairs(M.how or {}) do
+    local isLog = h[3]:find('"log"') or h[3]:find('"hello"')
+    if isLog and h[4] < 22 and h[1] == "b" then before = before + 1 end
+    if isLog and h[4] > 23 then
+      if h[1] == "b" then afterB = afterB + 1 elseif h[2] == "colossus" then afterU = afterU + 1 end
+    end
+  end
+  local s = lastState()
+  check("state reports package, box and direct comms", s and s.pkg == (which == "prom" and "prometheus" or "icarus")
+    and type(s.box) == "string" and s.direct == true)
+  check("logs broadcast while Colossus hasn't tagged us (old Colossus)", before > 0)
+  check(("after a tagged query: logs/hellos go straight to Colossus (%d direct, %d broadcast)"):format(afterU, afterB),
+    afterU > 0 and afterB == 0)
+end)
 M.at(40, function() M.sent = {}; M.interruptAt = 40.5 end)
 M.files["/etc/prometheus/overrides.cfg"] = "HEAT_SCRAM_F=0.9\nHEAT_WARN_F=0.03\n"
 local ok, err = pcall(dofile, FILE)

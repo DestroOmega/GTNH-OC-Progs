@@ -192,7 +192,11 @@ function M.ic2reactor() local p = { active=false, heat=0, maxHeat=10000, broken=
   return p end
 function M.modem() local p = {}
   p.open = function() end; p.close = function() end
-  p.broadcast = function(port, data) table.insert(M.sent, data) end
-  p.send = function(addr, port, data) table.insert(M.sent, data) end
+  -- M.how: how each packet went out ("b"roadcast / "u"nicast), for the
+  -- direct-to-Colossus checks. (2026-12, Claude Opus 5.5)
+  p.broadcast = function(port, data) table.insert(M.sent, data)
+    M.how = M.how or {}; table.insert(M.how, { "b", nil, data, M.t }) end
+  p.send = function(addr, port, data) table.insert(M.sent, data)
+    M.how = M.how or {}; table.insert(M.how, { "u", addr, data, M.t }) end
   return p end
 return M

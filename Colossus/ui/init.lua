@@ -278,6 +278,29 @@ local function drawHeader()
       ac, ac == 1 and "" or "S"))
   end
 
+  -- Updates (2026-12, Claude Opus 5.5): release Asgard is serving and who
+  -- holds the update slot. Only when Asgard on this box has reported lately.
+  local a = shared.asgard
+  if a and W >= 130 and computer.uptime() - (a.at or 0) < 30 then
+    local who
+    if a.slot then
+      who = a.slot == computer.address() and "colossus" or a.slot:sub(1, 8)
+      for _, id in ipairs(shared.order) do
+        local n = shared.nodes[id]
+        if n and n.state and n.state.box == a.slot then who = id; break end
+      end
+    end
+    local txt = ("REL %s  "):format(tostring(a.release or "?"))
+    sfg(C.dim) gs(88, HDR_Y, txt)
+    if who then
+      sfg(C.warn) gs(88 + #txt, HDR_Y, ("UPDATING %s %ds"):format(who, a.slotLeft or 0))
+    elseif a.hold then
+      sfg(C.warn) gs(88 + #txt, HDR_Y, "UPDATES HELD")
+    else
+      sfg(C.dim) gs(88 + #txt, HDR_Y, "slot free")
+    end
+  end
+
   -- Node summary
   local live, total = 0, #shared.order
   for _, id in ipairs(shared.order) do

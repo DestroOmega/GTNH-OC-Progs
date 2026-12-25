@@ -10,6 +10,28 @@
 
 local component = require("component")
 local computer  = require("computer")
+
+-- Where to send hellos and log lines (2026-12, Claude Opus 5.5). Once Colossus
+-- has queried or commanded us (its packets say from="colossus"), we send
+-- straight to it instead of broadcasting to every box on the network. If it
+-- goes quiet for 45 s (restart, new network card), we broadcast again until
+-- it finds us. An older Colossus never says from=, so we just keep
+-- broadcasting, which is how it always worked.
+local COLOSSUS = { addr = nil, seen = -math.huge }
+local function netOut(modem, port, data)
+  if COLOSSUS.addr and computer.uptime() - COLOSSUS.seen <= 45 then
+    return modem.send(COLOSSUS.addr, port, data)
+  end
+  return modem.broadcast(port, data)
+end
+local function netDirect()
+  return COLOSSUS.addr ~= nil and computer.uptime() - COLOSSUS.seen <= 45
+end
+local function noteColossus(remote, pkt)
+  if pkt.from == "colossus" and (pkt.type == "query" or pkt.type == "cmd") then
+    COLOSSUS.addr, COLOSSUS.seen = remote, computer.uptime()
+  end
+end
 local event     = require("event")
 local os        = require("os")
 local fs        = require("filesystem")
@@ -873,9 +895,13 @@ local function collectTurbines()
         if dmg then d.blades = 100 - dmg end
         d.steam = parseSensor(info, "current speed") or d.steam
         for _, line in ipairs(info) do
-          local clean = stripColor(line)
-          if clean:lower():find("maintenance", 1, true) then
-            d.maint = clean:lower():find("needs", 1, true) ~= nil
+          local cl = stripColor(line):lower()
+          -- 2.9.2 multiblocks report "Problems: N  Efficiency: ..."; older
+          -- ones say "needs maintenance". (2026-12, Claude Opus 5.5)
+          local np = cl:match("problems:%s*(%d+)")
+          if np then d.maint = tonumber(np) > 0; break end
+          if cl:find("maintenance", 1, true) then
+            d.maint = cl:find("needs", 1, true) ~= nil
             break
           end
         end
@@ -1064,6 +1090,8 @@ local function buildStatePacket()
 
   local pkt = {
     type="state", id=CFG.NODE_ID, ntype="dehp", ver=1, pver=PVER, plabel=PLABEL,
+    -- update/comms status for Colossus's NODES tab (2026-12, Claude Opus 5.5)
+    pkg="vulcan", box=computer.address(), direct=netDirect(), pnext=(hook and hook.target and hook.target()) or nil,
     scram=scram, smsg=smsg, mode=mode, rxOn=rxOn,
     euOut=euOut, euIn=rxD.euIn,
     hxOn=hxD.active, hxSteam=hxD.steamOut, hxOverheat=hxD.overheat,
@@ -1111,7 +1139,7 @@ local function startComms()
   modem.open(CFG.MODEM_PORT)
   -- Stream log lines to Colossus (rendered in its LOG tab)
   netLogTx = function(m)
-    modem.broadcast(CFG.MODEM_PORT, ser({
+    netOut(modem, CFG.MODEM_PORT, ser({
       type="log", id=CFG.NODE_ID, ver=1, msg=m,
     }))
   end
@@ -1130,7 +1158,7 @@ local function startComms()
       local now = computer.uptime()
       if now - lastHello >= CFG.HELLO_S then
         lastHello = now
-        pcall(modem.broadcast, CFG.MODEM_PORT, ser({
+        pcall(netOut, modem, CFG.MODEM_PORT, ser({
           type="hello", id=CFG.NODE_ID, ntype="dehp", ver=1,
         }))
       end
@@ -1138,6 +1166,7 @@ local function startComms()
       if ev and port == CFG.MODEM_PORT and data then
         local pkt = deser(data)
         if pkt and pkt.id == CFG.NODE_ID then
+          noteColossus(remote, pkt)
           if pkt.type == "query" then
             pcall(modem.send, remote, CFG.MODEM_PORT, ser(buildStatePacket()))
           elseif pkt.type == "cmd" and pkt.cmd then

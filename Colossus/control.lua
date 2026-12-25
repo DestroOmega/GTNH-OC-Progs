@@ -33,6 +33,10 @@ local CFG = {
   DEFAULT_CAP_ON    = 0.40,
   DEFAULT_CAP_OFF   = 0.80,
   BACKUP_CAP_EMERGENCY = 0.05,  -- immediate backup start below this
+  -- Peaking's backstop (2026-12, Claude Opus 5.5): start peaking at or below
+  -- this no matter what the net/baseload/delay checks say, in case a drain
+  -- slips past them. Never above a node's own start line (cap_on).
+  PEAK_CAP_EMERGENCY = 0.20,
   TICK_S            = 1.0,
   CMD_COOLDOWN      = 10,       -- min seconds between auto commands per node
   EMERGENCY_COOLDOWN = 3,       -- same, for emergency backup starts
@@ -514,6 +518,18 @@ local function runAuto()
   local pkRunning   = groupRunning("peaking")
   local bkRunning   = groupRunning("backup")
   local blOutput    = groupOutput("baseload")
+  -- Peaking nodes that could start if asked (not SCRAMed, MANUAL, lost or
+  -- updating). With none, backup steps in sooner. (2026-12, Claude Opus 5.5)
+  local pkAvailable = 0
+  for _, pid in ipairs(shared.order) do
+    local pn = shared.nodes[pid]
+    local ps = pn and pn.state
+    if pn and ps and (pn.cfg and pn.cfg.group) == "peaking" and not pn.dead
+       and not ps.scram and ps.mode ~= "MANUAL"
+       and not (pn.maintUntil and now < pn.maintUntil) then
+      pkAvailable = pkAvailable + 1
+    end
+  end
   local blCanCover  = blOutput >= capOut  -- can baseload alone cover demand?
 
   -- ── Debounce timer updates ──────────────────────────────
@@ -569,6 +585,7 @@ local function runAuto()
     local st    = n.state
     local cfg   = n.cfg or {}
     local group = cfg.group or "baseload"
+    n.why = nil   -- why an idle peaking node isn't starting (shown on screen)
     if st.scram then goto cont end
     -- Mid-update (Bifrost): the node is restarting itself; leave it be.
     if n.maintUntil and now < n.maintUntil then goto cont end
@@ -607,20 +624,39 @@ local function runAuto()
         local netWithout   = net - nodeOut
         local sustainedPos = DS.netPosSince
                           and (now - DS.netPosSince) >= CFG.PEAK_STOP_DELAY
-        if sustainedPos and netWithout >= 0 then
+        -- Not while the cap is under the backstop line: the backstop would
+        -- just start it again next tick. (2026-12, Claude Opus 5.5)
+        local aboveBackstop = pct > math.min(CFG.PEAK_CAP_EMERGENCY, cap_on)
+        -- Backup goes first: peaking keeps running while any backup is up.
+        -- (2026-12, Claude Opus 5.5)
+        if sustainedPos and netWithout >= 0 and aboveBackstop and bkRunning == 0 then
           autoCmd(id, "stop")
           DS.netPosSince = nil
         elseif pct >= cap_off then
           autoCmd(id, "stop")
         end
-      -- Start: baseload running + net neg for PEAK_START_DELAY
-      elseif not st.rxOn
-          and blRunning > 0
-          and DS.netNegSince
-          and (now - DS.netNegSince) >= CFG.PEAK_START_DELAY
-          and pct <= cap_on then
-        autoCmd(id, "start")
-        DS.peakStartedAt = now
+      else
+        -- Backstop: cap this low means something is draining that the
+        -- normal checks missed. Start now. (2026-12, Claude Opus 5.5)
+        local emerg = math.min(CFG.PEAK_CAP_EMERGENCY, cap_on)
+        if pct <= emerg then
+          autoCmd(id, "start")
+          DS.peakStartedAt = now
+          addLog(("%s: backstop start, cap %.0f%% <= %.0f%%"):format(
+            id, pct * 100, emerg * 100), "WARN")
+        -- Start: baseload running + net neg for PEAK_START_DELAY
+        elseif pct > cap_on then
+          n.why = ("cap %.0f%% > start %.0f%%"):format(pct * 100, cap_on * 100)
+        elseif blRunning == 0 then
+          n.why = "no baseload running"
+        elseif not DS.netNegSince then
+          n.why = "net not negative"
+        elseif (now - DS.netNegSince) < CFG.PEAK_START_DELAY then
+          n.why = ("net neg %.0fs/%ds"):format(now - DS.netNegSince, CFG.PEAK_START_DELAY)
+        else
+          autoCmd(id, "start")
+          DS.peakStartedAt = now
+        end
       end
 
     elseif group == "backup" then
@@ -632,7 +668,11 @@ local function runAuto()
                          and (now - DS.bkNetPosSince) >= CFG.BACKUP_STOP_DELAY
         local pkSustained = DS.peakNetPosSince
                          and (now - DS.peakNetPosSince) >= CFG.BACKUP_STOP_DELAY
-        if bkSustained or pkSustained then
+        -- Only when net stays positive without this node; otherwise it
+        -- cycled: start, push net positive, stop 30 s later, drain, start.
+        -- (2026-12, Claude Opus 5.5)
+        local netWithout = net - (st.euOut or 0)
+        if (bkSustained or pkSustained) and netWithout >= 0 then
           autoCmd(id, "stop")
           DS.bkNetPosSince   = nil
           DS.peakNetPosSince = nil
@@ -648,6 +688,14 @@ local function runAuto()
           and DS.peakNetNegSince
           and (now - DS.peakNetNegSince) >= CFG.BACKUP_START_DELAY then
         autoCmd(id, "start")
+      -- No peaking node can run at all: don't wait for the 5% emergency.
+      -- Net negative for BACKUP_START_DELAY and cap under the start line.
+      -- (2026-12, Claude Opus 5.5)
+      elseif not st.rxOn and pkRunning == 0 and pkAvailable == 0
+          and DS.netNegSince and (now - DS.netNegSince) >= CFG.BACKUP_START_DELAY
+          and pct <= cap_on then
+        autoCmd(id, "start")
+        addLog(("%s: backup start, no peaking node available"):format(id), "WARN")
       end
     end
 

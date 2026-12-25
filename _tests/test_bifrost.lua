@@ -21,7 +21,7 @@ local function check(n, c) results[#results+1] = (c and "PASS " or "FAIL ") .. n
 local function readRepo(rel) local f = io.open(REPO .. "/" .. rel, "rb"); if not f then return nil end
   local s = f:read("*a"); f:close(); return (s:gsub("\r\n", "\n")) end
 local function fakeGet(url) return readRepo(url:gsub("^fake://", "")), "404" end
-local function resign() PYSH("cd '" .. REPO .. "' && GTNH_OC_KEY=/tmp/testkey python3 tools/release.py >/dev/null") end
+local function resign() PYSH("cd '" .. REPO .. "' && GTNH_OC_KEY='" .. (os.getenv("GTNH_OC_KEY") or "/tmp/testkey") .. "' python3 tools/release.py >/dev/null") end
 
 U.write(U.KEY_FILE, KEYHEX .. "\n")
 U.write(S.CFG_FILE, "url=fake://\n")

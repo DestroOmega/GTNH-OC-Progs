@@ -24,9 +24,12 @@ shared.cap = { stored=5e9, cap=1e10, pct=0.5, inn=5000, out=4000, net=1000, onli
 shared.alerts, shared.log, shared.commands, shared.order, shared.nodes = {}, {}, {}, {}, {}
 shared.ui = { tab="NODES", scroll=0, logScroll=0, logFilter="ALL", logSrc="ALL", nodeSort="priority", statsRange="15M", dirty=true }
 local function node(id, ntype, st) shared.nodes[id] = { id=id, ntype=ntype, cfg={label=id, priority=1, cap_on=0.4, cap_off=0.8, group="baseload"}, lastSeen=0, state=st }; table.insert(shared.order, id) end
-node("skala_1","fission",{scram=false,rxOn=true,mode="AUTO",heat=300,maxHeat=10000,euOut=8192,cool={stored=900000,cap=8e6},water={stored=3e6,cap=8e6},turb={{label="LP1",active=true,blades=90,eu=4096,speed=100}},thr={HEAT_WARN_F=0.02,HEAT_SCRAM_F=0.2,COOL_WARN_L=1e6,COOL_SCRAM_L=2.5e5,WATER_WARN_L=2e6,WATER_SCRAM_L=1e6}})
+node("skala_1","fission",{pkg="skala",pver=7,plabel="4.1",pnext=8,direct=true,box="box-skala",scram=false,rxOn=true,mode="AUTO",heat=300,maxHeat=10000,euOut=8192,cool={stored=900000,cap=8e6},water={stored=3e6,cap=8e6},turb={{label="LP1",active=true,blades=90,eu=4096,speed=100}},thr={HEAT_WARN_F=0.02,HEAT_SCRAM_F=0.2,COOL_WARN_L=1e6,COOL_SCRAM_L=2.5e5,WATER_WARN_L=2e6,WATER_SCRAM_L=1e6}})
 node("vulc","dehp",{scram=true,smsg="X",rxOn=false,mode="MANUAL",turb={},cool={stored=1,cap=1},water={stored=1,cap=1}})
-node("prom","eu_reactor",{rxOn=true,mode="AUTO",heat=5,maxHeat=100})
+node("prom","eu_reactor",{pkg="prometheus",pver=3,direct=false,rxOn=true,mode="AUTO",heat=5,maxHeat=100})
+-- Asgard's status (2026-12, Claude Opus 5.5): skala_1 holds the update slot,
+-- prometheus has a newer release waiting on Asgard.
+shared.asgard = { t="status", release=12, pk={ skala=8, prometheus=5 }, slot="box-skala", slotLeft=120, hold=false, at=0 }
 node("ica","gasturbine",{rxOn=false,mode="AUTO",engines={{label="GT",fuel=100,fuelCap=1000}}})
 node("new","lftr",nil)
 -- Running node whose turbine needs maintenance: the list must say MAINT
@@ -50,3 +53,18 @@ print((shared.nodes["skala_1"].cfg.label == "skala_1q" and "PASS " or "FAIL ") .
 print((statusCol["MAINT   "] and "PASS " or "FAIL ") .. "node needing maintenance shows MAINT in the list")
 print((statusCol["RUNNING "] and "PASS " or "FAIL ") .. "healthy running node still shows RUNNING")
 print((anyText["[MAINT]"] and "PASS " or "FAIL ") .. "supercap needing maintenance shows [MAINT] on the strip")
+local function drawnHas(t) for k in pairs(anyText) do if k:find(t, 1, true) then return true end end return false end
+print((drawnHas("REL 12") and drawnHas("UPDATING skala_1 120s") and "PASS " or "FAIL ") .. "header shows the release and who holds the update slot")
+print((drawnHas("v4.1+") and "PASS " or "FAIL ") .. "node with a downloaded update waiting is marked +")
+print((drawnHas("v3^") and "PASS " or "FAIL ") .. "node behind Asgard's release is marked ^")
+print((anyText["dir  "] and anyText["bcast"] and "PASS " or "FAIL ") .. "NET column shows direct vs broadcasting nodes")
+do
+  local U = require("ui/nodes")
+  local fresh = { pk = { skala = 9 }, at = require("computer").uptime() }
+  local okU = U.updateState({ pver = 9, pkg = "skala" }, fresh) == nil
+    and U.updateState({ pver = 8, pkg = "skala" }, fresh) == "newer"
+    and U.updateState({ pver = 8, pnext = 9, pkg = "skala" }, fresh) == "ready"
+    and U.updateState({ pver = 8 }, nil) == nil
+    and U.updateState({ pver = 8, pkg = "skala" }, { pk = { skala = 9 }, at = -1000 }) == nil
+  print((okU and "PASS " or "FAIL ") .. "updateState: up to date / newer / ready / unknown / stale Asgard")
+end

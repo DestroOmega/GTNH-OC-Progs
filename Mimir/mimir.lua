@@ -14,9 +14,11 @@
 -- Keys: arrows/PgUp/PgDn to move, Enter to open, Backspace to go back,
 --       '/' to search (in lists) or find (in pages), 'n' next match,
 --       's' save the page or file to disk, 'q' to quit.
+--       Markdown files (READMEs) are drawn formatted: 'l' lists the page's
+--       links and follows one, 'r' flips between formatted and raw text.
 
 local component = require("component")
-local VERSION   = "1"
+local VERSION   = "2"
 
 local args = { ... }
 
@@ -28,6 +30,7 @@ if not component.isAvailable("internet") then
 end
 
 local net = require("mimir.net")
+local md  = require("mimir.md")
 local S   = require("mimir.sources")
 S.loadConfig()
 
@@ -85,15 +88,85 @@ local function saveText(defaultName, text)
   V.status("Saved " .. path .. "  (any key)"); V.key()
 end
 
--- Show a page; handles save. -> "back" | "quit"
-local function reader(title, text, isCode, note, saveName)
-  local lines, kinds = V.wrap(text, V.W, isCode)
+local ghFlow, urlFlow     -- defined below; links in a page can open them
+
+-- Pick one of a page's links and follow it. -> "quit" | "back" | line number (anchor)
+local function followLink(page, ctx)
+  if #page.links == 0 then showError("This page has no links"); return "back" end
+  local items = {}
+  for i, l in ipairs(page.links) do
+    local t = (l.text or ""):gsub("%s+", " ")
+    if t == "" then t = l.url end
+    items[i] = { label = i .. ". " .. t, hint = t ~= l.url and l.url or nil }
+  end
+  local p = V.pick("Links", items, ctx.linkSel or 1, "Up/Down  Enter: follow  Bksp: back to the page  q: quit")
+  if p == "quit" then return "quit" end
+  if type(p) ~= "number" then return "back" end
+  ctx.linkSel = p
+  local kind, a, b = md.resolve(page.links[p].url, ctx.gh)
+  if kind == "anchor" then
+    local line = page.anchors[a]
+    if not line then showError("No heading '#" .. a .. "' on this page"); return "back" end
+    return line
+  elseif kind == "gh" then return ghFlow(a, b)
+  elseif kind == "url" then return urlFlow(a)
+  else showError(a); return "back" end
+end
+
+-- Show a page; handles save, links and raw/formatted. -> "back" | "quit"
+-- ctx (optional): { md = true, gh = { owner=, repo=, dir= } } for Markdown
+local function reader(title, text, isCode, note, saveName, ctx)
+  ctx = ctx or {}
+  -- A formatted page takes ~6x the file's size in memory; past 64 KB start
+  -- raw so a small box doesn't run out ('r' still tries).
+  local MD_MAX = 64 * 1024
+  local formatted = ctx.md and S.cfg.markdown ~= false and #text <= MD_MAX
+  if ctx.md and S.cfg.markdown ~= false and not formatted then
+    note = "Big file: shown raw. r: try formatting"
+  end
   local state = {}
+  local lines, kinds, page
+  local function layout()
+    if formatted then
+      page = nil
+      collectgarbage()
+      local ok, res = pcall(md.render, text, V.W)
+      if ok then
+        page = res
+        lines, kinds, state.spans = page.lines, page.kinds, page.spans
+      else                                     -- out of memory or a renderer bug
+        formatted = false
+        page = nil; collectgarbage()
+        local why = tostring(res):find("memory") and "not enough memory" or tostring(res):sub(1, 60)
+        note = "Couldn't format (" .. why .. "): shown raw"
+      end
+    end
+    if not formatted then
+      lines, kinds = V.wrap(text, V.W, isCode and not ctx.md)
+      state.spans, page = nil, nil
+    end
+    if ctx.md then state.md = formatted and true or false end
+  end
+  layout()
   while true do
     local r = V.read(title, lines, kinds, note, state)
     if r == "save" then saveText(saveName or "mimir.txt", text)
+    elseif r == "raw" then
+      local frac = (state.top or 1) / math.max(1, #lines)    -- keep roughly the same place
+      formatted = not formatted
+      layout()
+      state.top = math.max(1, math.floor(frac * #lines))
+    elseif r == "links" and page then
+      local res = followLink(page, ctx)
+      if res == "quit" then return "quit" end
+      if type(res) == "number" then state.top = res end
     else return r end
   end
+end
+
+-- GitHub context for a file at `path` in owner/repo (for relative links)
+local function ghCtx(owner, repo, path)
+  return { md = true, gh = { owner = owner, repo = repo, dir = path:match("^(.*)/[^/]*$") or "" } }
 end
 
 local function safeName(s)
@@ -134,7 +207,7 @@ local function wikiFlow(site, query)
 end
 
 -- GitHub: folders as lists, files as pages.
-local function ghFlow(spec, startPath)
+function ghFlow(spec, startPath)
   local owner, repo, path = S.ghParse(spec or SUITE)
   if not owner then showError("Use owner/repo, e.g. " .. SUITE); return "back" end
   path = startPath or path or ""
@@ -152,7 +225,8 @@ local function ghFlow(spec, startPath)
         local text, note = S.ghFile(file)
         if not text then showError(note) else
           local ext = file.name:match("%.(%w+)$")
-          if reader(file.path, text, CODE_EXT[ext and ext:lower()] ~= false, note, safeName(file.name)) == "quit" then
+          if reader(file.path, text, CODE_EXT[ext and ext:lower()] ~= false, note, safeName(file.name),
+                    md.isMarkdown(file.name) and ghCtx(owner, repo, file.path) or nil) == "quit" then
             return "quit"
           end
         end
@@ -190,7 +264,8 @@ local function ghFlow(spec, startPath)
           else
             local ext = e.name:match("%.(%w+)$")
             local isCode = CODE_EXT[ext and ext:lower()] ~= false
-            if reader(e.path, text, isCode, note, safeName(e.name)) == "quit" then return "quit" end
+            if reader(e.path, text, isCode, note, safeName(e.name),
+                      md.isMarkdown(e.name) and ghCtx(owner, repo, e.path) or nil) == "quit" then return "quit" end
           end
         end
       end
@@ -198,10 +273,15 @@ local function ghFlow(spec, startPath)
   end
 end
 
--- Any URL: shown as text, HTML tags stripped roughly.
-local function urlFlow(url)
+-- Any URL: shown as text, HTML tags stripped roughly. A github.com file or
+-- folder link opens in the GitHub reader; a .md file is drawn formatted.
+function urlFlow(url)
   url = url or V.prompt("URL: ", "https://")
   if not url then return "back" end
+  do
+    local kind, spec, path = md.resolve(url)
+    if kind == "gh" then return ghFlow(spec, path) end
+  end
   busy("Loading " .. url)
   local body, info = net.get(url)
   if not body then showError(info); return "back" end
@@ -213,8 +293,14 @@ local function urlFlow(url)
       :gsub("\n%s*\n%s*\n+", "\n\n")
     isCode = false
   end
+  local ctx
+  if isCode and md.isMarkdown(url:gsub("[#?].*$", "")) then
+    -- raw.githubusercontent.com/owner/repo/branch/path keeps relative links working
+    local o, r, p = url:match("^https?://raw%.githubusercontent%.com/([^/]+)/([^/]+)/[^/]+/([^#?]*)")
+    ctx = o and ghCtx(o, r, p) or { md = true }
+  end
   return reader(url, text, isCode, info.truncated and "cut short: over the size limit" or nil,
-    safeName(url:match("([^/]+)/?$") or "page") )
+    safeName(url:match("([^/]+)/?$") or "page"), ctx)
 end
 
 local function home()

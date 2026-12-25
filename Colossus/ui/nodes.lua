@@ -20,6 +20,20 @@ function M.init(deps)
   fmtEU=deps.fmtEU; clamp=deps.clamp
 end
 
+-- Where a node stands on updates (2026-12, Claude Opus 5.5):
+--   "ready" : Bifrost has the new version downloaded, waiting for the slot
+--   "newer" : Asgard serves a newer version than it runs, not fetched yet
+--   nil     : up to date, or nothing known (older node/Bifrost, no Asgard)
+function M.updateState(st, asgard)
+  if not st or not st.pver then return nil end
+  if st.pnext and st.pnext ~= st.pver then return "ready" end
+  local newest = asgard and asgard.pk and st.pkg and asgard.pk[st.pkg]
+  if newest and newest > st.pver and computer.uptime() - (asgard.at or 0) < 60 then
+    return "newer"
+  end
+  return nil
+end
+
 -- True when any device a node reports says it needs maintenance:
 -- turbines (Skala, Vulcan) or engines (Icarus). Lets the list show MAINT
 -- instead of hiding it on the node's STATUS page. (Claude Opus 5.5, 2026-12)
@@ -98,7 +112,7 @@ function M.draw()
   gs(48, CONTENT_Y+1, "EU/t OUT")
   gs(61, CONTENT_Y+1, "SUPERCAP AUTO")
   gs(77, CONTENT_Y+1, "GROUP")
-  gs(89, CONTENT_Y+1, "LAST SEEN")
+  gs(89, CONTENT_Y+1, "SEEN  NET")
   gs(102, CONTENT_Y+1, "NOTES")
 
   local row    = CONTENT_Y + 2
@@ -153,6 +167,11 @@ function M.draw()
     sfg(C.dim)
     -- type plus the installed version (sent by nodes run under Bifrost)
     local vs = st and (st.plabel or st.pver) and (" v" .. tostring(st.plabel or st.pver)) or ""
+    -- Update marks (2026-12, Claude Opus 5.5): "+" = downloaded and waiting
+    -- for the update slot; "^" = Asgard has a newer release not fetched yet.
+    local upd = M.updateState(st, shared.asgard)
+    if upd == "ready" then vs = vs .. "+" elseif upd == "newer" then vs = vs .. "^" end
+    if upd then sfg(C.warn) end
     gs(22, row, rpad((n and n.ntype or "?"):sub(1, 15 - #vs) .. vs, 15))
 
     -- Status
@@ -185,17 +204,34 @@ function M.draw()
     if n and n.lastSeen and n.lastSeen > 0 then
       local age = computer.uptime() - n.lastSeen
       local ageStr
-      if age < 60 then ageStr = ("%.0fs ago"):format(age)
-      elseif age < 3600 then ageStr = ("%.0fm ago"):format(age/60)
-      else ageStr = ("%.0fh ago"):format(age/3600) end
-      gs(89, row, rpad(ageStr, 12))
+      if age < 60 then ageStr = ("%.0fs"):format(age)
+      elseif age < 3600 then ageStr = ("%.0fm"):format(age/60)
+      else ageStr = ("%.0fh"):format(age/3600) end
+      gs(89, row, rpad(ageStr, 6))
     else
-      gs(89, row, rpad("never", 12))
+      gs(89, row, rpad("never", 6))
+    end
+    -- Comms (2026-12, Claude Opus 5.5): "dir" = sends straight to
+    -- Colossus, "bcast" = still broadcasting (older node, or it lost us)
+    if st and st.direct ~= nil then
+      sfg(st.direct and C.good or C.warn)
+      gs(95, row, st.direct and "dir  " or "bcast")
+    else
+      gs(95, row, "     ")
     end
 
-    -- Notes
-    sfg(C.dim)
-    if n and n.cfg and n.cfg.notes and n.cfg.notes ~= "" then
+    -- Notes. An idle peaking node shows why it isn't starting here
+    -- instead (2026-12, Claude Opus 5.5).
+    if n and n.dupId then
+      sfg(C.crit)
+      local t = "DUPLICATE ID: two boxes"
+      gs(102, row, rpad(t:sub(1, W-102), W-102))
+    elseif n and n.why and st and not st.rxOn then
+      sfg(C.warn)
+      local t = "waiting: " .. n.why
+      gs(102, row, rpad(t:sub(1, W-102), W-102))
+    elseif n and n.cfg and n.cfg.notes and n.cfg.notes ~= "" then
+      sfg(C.dim)
       gs(102, row, rpad(n.cfg.notes:sub(1, W-102), W-102))
     end
 

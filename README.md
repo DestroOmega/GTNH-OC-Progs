@@ -12,7 +12,10 @@ over-the-network updates. Written by Claude (Anthropic), directed by DestroOmega
 | **Icarus** | Large gas turbine node | `/usr/bin/icarus.lua` |
 | **Asgard** | Update server: fetches releases from this repo, serves them | rc service, on the box with the internet card |
 | **Bifrost** | Updater/installer on every box | `/usr/bin/bifrost.lua` |
-| **Mimir** | Reader for wikis (GTNH wiki, Wikipedia) and GitHub repos; needs an internet card. `mimir test` checks which sites the box can reach | `bifrost install mimir`, then `mimir` |
+| **Mimir** | Reader for wikis (GTNH wiki, Wikipedia) and GitHub repos, with formatted READMEs and followable links; needs an internet card. `mimir test` checks which sites the box can reach | `bifrost install mimir`, then `mimir` |
+| **Muninn** | ME deliveries: `muninn send 64 Steel Ingot ebf1` sends items from ME to a machine, `muninn back ebf1` returns them. Each machine needs a transposer touching its input and an ME interface (with an adapter + Database Upgrade on the interface); `muninn add` sets a spot up. `muninn serve` takes requests from other boxes | `bifrost install muninn`, then `muninn` |
+| **Courier** | Drone hauling: `courier haul ore_out smelter` empties one chest into another, trip after trip, routing over (or around) obstacles and charging when low. Stops are labelled waypoint blocks with the chest on top; `courier flash` makes the drone EEPROM | `bifrost install courier`, then `courier` |
+| **Holo** | 3D colour map of your base on a hologram projector (tier 2 for colour): `holo map` surveys 64x64 blocks around a geolyzer (about 4 min) and shows it; `holo show` redraws it; `holo cog` / `holo atom` are spinning decorations | `bifrost install holo`, then `holo` |
 | **Huginn** | Dev scout: lists every component and what it can do (ME, EnderIO, chests). Read-only, not in releases | copy by hand; `huginn`, report in `/home/huginn.txt` |
 
 Tested headlessly against an OpenOS mock (`_tests/`); see the `REVIEW-*.md`
@@ -125,6 +128,8 @@ Colossus/ Skala/ Vulcan/ Prometheus/ Icarus/   the programs
 Asgard/ Bifrost/        the update system
 Mimir/                  wiki and GitHub reader for the terminal
 Huginn/                 component scout for the storage/factory work (not released)
-Muninn/                 storage library, in progress; muninn-test.lua is the bench test (not released)
+Holo/                   base map and decorations for the hologram projector
+Courier/                drone hauling: controller + drone firmware (drone.lua)
+Muninn/                 ME deliveries to machines; muninn-test.lua is the original bench test (not released)
 _tests/                 headless tests (desktop Lua 5.3); see _tests/README.md
 ```

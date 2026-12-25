@@ -10,7 +10,7 @@ shared.running = true; shared.autoEnabled = true; shared.heartbeat = 0
 local results = {}
 local function check(n, c) results[#results+1] = (c and "PASS " or "FAIL ") .. n end
 local function count(t, f) local n = 0 for _, x in ipairs(t) do if f(x) then n = n + 1 end end return n end
-local function rx(pkt) table.insert(M.events, {"modem_message", "self", "node-addr", 1337, 0, pkt}) end
+local function rx(pkt, from) table.insert(M.events, {"modem_message", "self", from or "node-addr", 1337, 0, pkt}) end
 local function logHas(s) for _, e in ipairs(shared.log) do if e.msg:find(s, 1, true) then return true end end return false end
 
 if mode == "comms" then
@@ -26,6 +26,24 @@ if mode == "comms" then
     rx('{type="state",id="skala_1",ver=1,pver=1,scram=false,rxOn=false,mode="AUTO"}')  -- last packet before restart
   end)
   M.at(3, function() check("maint window opened", shared.nodes["skala_1"].maintUntil ~= nil) end)
+  -- Duplicate ID (2026-12, Claude Opus 5.5): a second box sending as vulc_1
+  -- from another address is flagged; one address alone never is.
+  M.at(4, function() check("one address per ID: not flagged", not shared.nodes["vulc_1"].dupId) end)
+  M.at(5, function()
+    rx('{type="hello",id="vulc_1",ntype="dehp",ver=1}', "other-box")
+  end)
+  M.at(6, function()
+    check("same ID from two addresses: flagged", shared.nodes["vulc_1"].dupId == true and logHas("DUPLICATE ID vulc_1"))
+  end)
+  -- Asgard's local status signal lands in shared.asgard (2026-12, Claude Opus 5.5)
+  M.at(7, function()
+    table.insert(M.events, { "asgard_status", '{t="status",release=12,pk={skala=9},slot="box-x",slotLeft=99,hold=false}' })
+    table.insert(M.events, { "asgard_status", "not a table at all" })
+  end)
+  M.at(8, function()
+    local a = shared.asgard
+    check("Asgard status picked up (and junk ignored)", a and a.release == 12 and a.pk.skala == 9 and a.slot == "box-x" and a.at)
+  end)
   M.at(45, function()
     check("no LOST while updating", count(shared.alerts, function(a) return a.atype == "LOST" and a.node_id == "skala_1" end) == 0)
     check("no LOST alert for a node in the maintenance group", count(shared.alerts, function(a) return a.atype == "LOST" and a.node_id == "vulc_1" end) == 0)

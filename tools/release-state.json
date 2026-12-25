@@ -1,10 +1,10 @@
 {
   "packages": {
     "asgard": {
-      "digest": "25275f0e172510e0039e3797facf0706d360c4505f73f3b07e8c3b419f2fc9bf",
+      "digest": "0aefce11ab9ade54b531e9cba534bcdd7254b99f5b4b23675ce2dd7a0abacf53",
       "major": 4,
-      "minor": 1,
-      "ver": 5
+      "minor": 2,
+      "ver": 6
     },
     "bifrost": {
       "digest": "c0c84cb3666f872bae90ec0ab020e1575bad24ec604f9e4a9e6dbdb2f61dd000",
@@ -13,41 +13,59 @@
       "ver": 5
     },
     "colossus": {
-      "digest": "fa8f8242be16da967a7dc3508b23286105a356e848b6c30d7b1f7211e0660eb6",
-      "major": 8,
-      "minor": 1,
-      "ver": 9
+      "digest": "1f8ce7784bc0573ced1192a09622713bc1295e763d97b04ad3e4374a43b26dd0",
+      "major": 9,
+      "minor": 0,
+      "ver": 10
+    },
+    "courier": {
+      "digest": "0e3a1cc427960bebe01ad0cf56f6cf689988601b73dadb80d4edc94dd5ddbe7d",
+      "major": 1,
+      "minor": 0,
+      "ver": 1
+    },
+    "holo": {
+      "digest": "fb0e26a717e71d43d98f752f7cffc3fa6a708a051b11bc51ebdcddd65c17dc0b",
+      "major": 1,
+      "minor": 0,
+      "ver": 1
     },
     "icarus": {
-      "digest": "f2f7cbe318e9ed5c09290485da9402a5d4d6ae00b92ba4c26812fe738d87408c",
-      "major": 4,
-      "minor": 1,
-      "ver": 5
+      "digest": "14a3f932641cce73840ed91d9f52c5241ffdc07f11f2b4187f5ff02e16254ec5",
+      "major": 5,
+      "minor": 0,
+      "ver": 6
     },
     "mimir": {
-      "digest": "f8a411250e6c9e724a39e83e695ee01019972fa8930f952c03593227fda19bc6",
+      "digest": "cee4a073d7fc3a3ad3b276ed6d2364263c7a71a7ee704fc842b0b53b3138af46",
+      "major": 2,
+      "minor": 0,
+      "ver": 2
+    },
+    "muninn": {
+      "digest": "5d96d1a12b751d3e2c7c9cbb97485ec887f66d2d892bfbec0f10b468de0f3419",
       "major": 1,
       "minor": 0,
       "ver": 1
     },
     "prometheus": {
-      "digest": "0bbd0c7a54181af4c33f8aa395cb7e0d284a6f31b6a20ff5aa2235609d313e9b",
-      "major": 4,
-      "minor": 1,
-      "ver": 5
+      "digest": "33b918b3840799cdbb1973ae011f532d536f7cabc96263abe9aa16e9f6403a1e",
+      "major": 5,
+      "minor": 0,
+      "ver": 6
     },
     "skala": {
-      "digest": "a85fece544a9c3135227ce9e59b28c54f59e0c83c68641c9251289ad8d47d13e",
-      "major": 4,
-      "minor": 1,
-      "ver": 5
+      "digest": "aa676749edd0178492dc580ec80f2088f3d1185788b7ff3d3bf9fc114c13211f",
+      "major": 5,
+      "minor": 0,
+      "ver": 6
     },
     "vulcan": {
-      "digest": "73b09bc501f1bd127c5ebeb99012395a0a92f9e021049a20520ce4b4fcde47d7",
-      "major": 4,
-      "minor": 1,
-      "ver": 5
+      "digest": "b8358ed66bc8e847c99539b66a353864f112beb13ccf1a53e329c11cb4ec95ff",
+      "major": 5,
+      "minor": 0,
+      "ver": 6
     }
   },
-  "release": 11
+  "release": 12
 }

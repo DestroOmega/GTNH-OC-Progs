@@ -17,6 +17,8 @@ local S = {}
 --   default_wiki=<name>
 --   gh_token=<token>            optional; lifts GitHub's 60 calls/hour limit
 --   max_kb=<n>                  biggest page to load (default 192)
+--   markdown=off                show READMEs as raw text (default: formatted;
+--                               'r' in the reader flips it per page anyway)
 S.CFG_PATH = "/etc/mimir/mimir.cfg"
 S.cfg = {
   wikis = {
@@ -42,6 +44,7 @@ function S.loadConfig(path)
       elseif k == "default_wiki" then S.cfg.defaultWiki = v
       elseif k == "gh_token" then S.cfg.ghToken = v
       elseif k == "max_kb" and tonumber(v) then net.maxBytes = math.floor(tonumber(v) * 1024)
+      elseif k == "markdown" then S.cfg.markdown = not (v == "off" or v == "false" or v == "0" or v == "no")
       end
     end
   end

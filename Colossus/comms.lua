@@ -64,7 +64,9 @@ end
 local function queryNode(id)
   local n = shared.nodes[id]
   if not n or not n.modemAddr then return end
-  sendTo(n.modemAddr, { type="query", id=id, ver=1 })
+  -- from="colossus": newer nodes then send their logs and hellos straight
+  -- here instead of broadcasting them. (2026-12, Claude Opus 5.5)
+  sendTo(n.modemAddr, { type="query", id=id, ver=1, from="colossus" })
   lastPoll[id] = computer.uptime()
 end
 
@@ -74,7 +76,7 @@ local function txCmd(p)
   if not modem or not n or not n.modemAddr then return end
   pcall(modem.send, n.modemAddr, CFG.MODEM_PORT, serial.serialize({
     type="cmd", id=p.id, cmd=p.cmd, key=p.key, val=p.val,
-    seq=p.seq, ver=1,
+    seq=p.seq, ver=1, from="colossus",
   }))
 end
 
@@ -210,10 +212,36 @@ local function clearLost(id)
   end
 end
 
+-- Two boxes claiming one ID (e.g. a box with no node.cfg falling back to
+-- the default "icarus_1"): both keep sending, so the same ID arrives from two
+-- modem addresses within seconds of each other. A box that just swapped its
+-- network card goes quiet on the old address, so that doesn't trip this.
+-- Warns at most every 5 min per ID. (2026-12, Claude Opus 5.5)
+local DUP_WINDOW_S, DUP_WARN_EVERY_S = 20, 300
+local function noteAddr(n, id, remoteAddr)
+  if not remoteAddr then return end
+  local now = computer.uptime()
+  n.addrSeen = n.addrSeen or {}
+  n.addrSeen[remoteAddr] = now
+  local others = {}
+  for a, t in pairs(n.addrSeen) do
+    if now - t > DUP_WINDOW_S then n.addrSeen[a] = nil
+    elseif a ~= remoteAddr then others[#others + 1] = a end
+  end
+  n.dupId = #others > 0 or nil
+  if n.dupId and (not n.dupWarnAt or now - n.dupWarnAt >= DUP_WARN_EVERY_S) then
+    n.dupWarnAt = now
+    addLog(("DUPLICATE ID %s: boxes %s and %s both use it. Set NODE_ID in that box's /etc/<program>/node.cfg")
+      :format(id, remoteAddr:sub(1, 8), others[1]:sub(1, 8)), "WARN")
+    shared.ui.dirty = true
+  end
+end
+
 local function handleHello(pkt, remoteAddr)
   local n = getOrCreateNode(pkt.id, pkt.ntype)
   n.modemAddr = remoteAddr
   n.lastSeen  = computer.uptime()
+  noteAddr(n, pkt.id, remoteAddr)
   -- Sync ntype if the node firmware reports a different one (e.g. after firmware update)
   if pkt.ntype and pkt.ntype ~= "unknown" and n.ntype ~= pkt.ntype then
     n.ntype = pkt.ntype
@@ -236,6 +264,7 @@ local function handleState(pkt, remoteAddr)
     n = getOrCreateNode(pkt.id, pkt.ntype)
   end
   n.modemAddr = remoteAddr  -- always update; covers reconnects and config-loaded nodes
+  noteAddr(n, pkt.id, remoteAddr)
   -- Sync ntype from state packets too (state arrives every ~2s; hello every 15s)
   if pkt.ntype and pkt.ntype ~= "unknown" and n.ntype ~= pkt.ntype then
     n.ntype = pkt.ntype
@@ -465,6 +494,18 @@ package.loaded["colossus_comms"] = {
 modem.open(CFG.MODEM_PORT)
 loadSavedNodes()
 
+-- Asgard on this box publishes its status (release, package versions, who
+-- holds the update slot, the hold flag) as a local signal every 5 s.
+-- (2026-12, Claude Opus 5.5)
+local function onAsgardStatus(_, data)
+  local ok, p = pcall(serial.unserialize, data)
+  if ok and type(p) == "table" and p.t == "status" then
+    p.at = computer.uptime()
+    shared.asgard = p
+  end
+end
+event.listen("asgard_status", onAsgardStatus)
+
 while shared.running do
   checkTimeouts()
   pollNodes()
@@ -476,6 +517,7 @@ while shared.running do
     handlePacket(remote, data)
   end
 end
+event.ignore("asgard_status", onAsgardStatus)
 -- The port is deliberately left open: this thread can outlive Colossus by
 -- half a second, and closing it then would deafen a Colossus that Bifrost
 -- just restarted.

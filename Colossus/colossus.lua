@@ -16,6 +16,7 @@
 -- All threads share state via /usr/lib/colossus/shared.lua
 -- ============================================================
 
+local ARGS     = { ... }
 local computer = require("computer")
 local event    = require("event")
 local os       = require("os")
@@ -70,7 +71,7 @@ local function emergencyOff()
     local n = shared.nodes[id]
     if n and n.modemAddr then
       pcall(modem.send, n.modemAddr, 1337,
-        serial.serialize({ type="cmd", id=id, cmd="scram", ver=1 }))
+        serial.serialize({ type="cmd", id=id, cmd="scram", ver=1, from="colossus" }))
     end
   end
 end
@@ -137,6 +138,18 @@ end):detach()
 -- ============================================================
 --  WAIT FOR CONTROL THREAD
 -- ============================================================
+-- Boot splash (2026-12, Claude Opus 5.5): fills the wait for the control
+-- thread with a show and live status. Threads are already running, so this
+-- never delays grid control. Any key skips; --nosplash turns it off.
+do
+  local okS, splash = pcall(require, "ui/splash")
+  if okS and splash.wanted(ARGS) then
+    local okR, errR = pcall(splash.run, shared)
+    if not okR then io.stderr:write("[COLOSSUS] splash: " .. tostring(errR) .. "\n") end
+  end
+  package.loaded["ui/splash"] = nil
+end
+
 local waited = 0
 while not shared.ready and waited < 10 do
   os.sleep(0.1)

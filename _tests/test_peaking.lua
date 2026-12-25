@@ -53,7 +53,7 @@ local function run(name, pct, netAt, peakOverride, seconds)
   local ok, err = pcall(dofile, DIR .. "/control.lua")
   print = realPrint
   if not ok and not tostring(err):find("SIM TIMEOUT") then realPrint(name .. " crashed: " .. tostring(err)) end
-  return starts["skala_1"]
+  return starts["skala_1"], shared.nodes["skala_1"]
 end
 
 -- 1. Steady drain under the start line: peaking starts after ~10 s, not before.
@@ -79,6 +79,22 @@ local t5 = run("scram", 0.30, function() return -20000 end, { scram=true }, 60)
 check("SCRAM'd peaking node is never auto-started", t5 == nil)
 local t6 = run("manual", 0.30, function() return -20000 end, { mode="MANUAL" }, 60)
 check("MANUAL peaking node is never auto-started", t6 == nil)
+
+-- 6. Backstop (2026-12, Claude Opus 5.5): at or below 20% peaking starts at
+-- once, even with net showing positive (a drain the checks missed).
+local t7 = run("backstop", 0.15, function() return 20000 end, nil, 30)
+check(("backstop: cap 15%% starts peaking at once (got %s s)"):format(tostring(t7 and math.floor(t7))),
+  t7 ~= nil and t7 <= 3)
+local t8 = run("backstop scram", 0.15, function() return 20000 end, { scram=true }, 30)
+check("backstop never starts a SCRAM'd node", t8 == nil)
+
+-- 7. The on-screen reason an idle peaking node gives.
+local _, n9 = run("why surplus", 0.30, function() return 20000 end, nil, 20)
+check("why: net positive -> 'net not negative' (got " .. tostring(n9 and n9.why) .. ")",
+  n9 and n9.why == "net not negative")
+local _, n10 = run("why above", 0.55, function() return -20000 end, nil, 20)
+check("why: above start line names the line (got " .. tostring(n10 and n10.why) .. ")",
+  n10 and n10.why == "cap 55% > start 40%")
 
 local fails = 0
 for _, line in ipairs(results) do print(line); if line:find("^FAIL") then fails = fails + 1 end end

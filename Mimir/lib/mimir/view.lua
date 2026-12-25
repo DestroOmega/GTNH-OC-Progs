@@ -16,12 +16,27 @@ V.K = K
 local C = { bg = 0x000000, fg = 0xDDDDDD, barBg = 0x1F3A5F, barFg = 0xFFFFFF,
             head = 0xFFCC33, dim = 0x888888, selBg = 0x335577, err = 0xFF5555, hit = 0x55FF55 }
 
+-- Markdown colours (2026-12, Claude Opus 5.5). Tier 2 screens snap these to
+-- their 16-colour palette; tier 1 ignores colour and shows plain text.
+local CODE_BG = 0x1A1A1A
+local KIND = {           -- whole-line colour by line kind: fg, bg
+  head = { 0xFFCC33 }, h1 = { 0xFFCC33 }, h2 = { 0xFFDD77 }, h3 = { 0xEEDDAA },
+  code = { 0x99DDFF, CODE_BG }, quote = { 0xAAAAAA }, rule = { 0x666666 },
+  table = { 0xDDDDDD }, th = { 0xFFFFFF },
+}
+local SPAN = {           -- inline colour by span kind: fg, bg
+  code = { 0x99DDFF, CODE_BG }, bold = { 0xFFFFFF }, em = { 0xCCAAFF },
+  link = { 0x55AAFF }, lnum = { 0x5588BB }, img = { 0x88AA88 }, strike = { 0x777777 },
+  bullet = { 0xFFCC33 }, bar = { 0x557799 },
+}
+
 local gpu, W, H, color
 
 function V.init()
   gpu = component.gpu
   W, H = gpu.getResolution()
   color = (gpu.getDepth and gpu.getDepth() or 1) > 1
+  curBg, curFg = nil, nil              -- unknown until we set them
   V.W, V.H = W, H
   return W, H
 end
@@ -86,9 +101,13 @@ function V.wrap(text, width, isCode)
 end
 
 ---------------------------------------------------------------- drawing
+-- Every GPU call spends part of a per-tick budget, so skip colour changes
+-- that wouldn't change anything (coloured Markdown makes lots of them).
+local curBg, curFg
 local function setc(bg, fg)
   if not color then return end
-  gpu.setBackground(bg); gpu.setForeground(fg)
+  if bg ~= curBg then gpu.setBackground(bg); curBg = bg end
+  if fg ~= curFg then gpu.setForeground(fg); curFg = fg end
 end
 
 local function pad(s, n)
@@ -178,7 +197,33 @@ function V.pick(title, items, sel, footer)
   end
 end
 
--- Read wrapped text. -> "back" | "quit" | "save"
+-- One page line: base colour from its kind, then inline spans on top.
+-- spans = { {from, to, kind}, ... } in byte offsets of l.
+local function drawLine(y, l, kind, sp, hit)
+  if not color then gpu.set(1, y, l); return end
+  if hit then setc(C.bg, C.hit); gpu.set(1, y, l); return end
+  local k = KIND[kind]
+  local bg = k and k[2] or C.bg
+  setc(bg, k and k[1] or C.fg)
+  if bg ~= C.bg then gpu.fill(1, y, W, 1, " ") end
+  gpu.set(1, y, l)
+  if sp then
+    for _, s in ipairs(sp) do
+      local c = SPAN[s[3]]
+      if c then
+        local piece = l:sub(s[1], s[2])
+        local x = 1 + ulen(l:sub(1, s[1] - 1))
+        setc(c[2] or bg, c[1])
+        gpu.set(x, y, piece)
+      end
+    end
+  end
+  setc(C.bg, C.fg)
+end
+V.drawLine = drawLine
+
+-- Read wrapped text. -> "back" | "quit" | "save" | "links" | "raw"
+-- state.spans: per-line inline colour (Markdown); state.keys adds "l"/"r".
 function V.read(title, lines, kinds, note, state)
   state = state or {}
   local rows = H - 2
@@ -206,13 +251,12 @@ function V.read(title, lines, kinds, note, state)
       local i = top + r - 1
       local l = lines[i]
       if not l then break end
-      if i == hitLine then setc(C.bg, C.hit)
-      elseif kinds[i] == "head" then setc(C.bg, C.head)
-      else setc(C.bg, C.fg) end
-      gpu.set(1, r + 1, l)
+      drawLine(r + 1, l, kinds[i], state.spans and state.spans[i], i == hitLine)
     end
     setc(C.bg, C.fg)
-    V.status(msg or note or "Up/Down PgUp/PgDn  /: find  n: next  s: save  Bksp: back  q: quit",
+    V.status(msg or note or (state.md
+               and "Arrows/PgUp/PgDn  /: find  n: next  l: links  r: raw  s: save  Bksp  q"
+               or  "Up/Down PgUp/PgDn  /: find  n: next  s: save  Bksp: back  q: quit"),
              msg and msg:find("^Not found") ~= nil)
     msg = nil
     local ch, code = key()
@@ -225,6 +269,8 @@ function V.read(title, lines, kinds, note, state)
     elseif code == K.back or code == K.left then state.top = top; return "back"
     elseif ch == string.byte("q") then return "quit"
     elseif ch == string.byte("s") then state.top = top; return "save"
+    elseif state.md and ch == string.byte("l") then state.top = top; return "links"
+    elseif state.md ~= nil and ch == string.byte("r") then state.top = top; return "raw"
     elseif ch == string.byte("/") then
       find = V.prompt("Find: ", find); state.find = find
       if find and not seek(top) and not seek(1) then msg = "Not found: " .. find end

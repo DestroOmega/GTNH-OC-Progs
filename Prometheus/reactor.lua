@@ -10,6 +10,28 @@
 
 local component = require("component")
 local computer  = require("computer")
+
+-- Where to send hellos and log lines (2026-12, Claude Opus 5.5). Once Colossus
+-- has queried or commanded us (its packets say from="colossus"), we send
+-- straight to it instead of broadcasting to every box on the network. If it
+-- goes quiet for 45 s (restart, new network card), we broadcast again until
+-- it finds us. An older Colossus never says from=, so we just keep
+-- broadcasting, which is how it always worked.
+local COLOSSUS = { addr = nil, seen = -math.huge }
+local function netOut(modem, port, data)
+  if COLOSSUS.addr and computer.uptime() - COLOSSUS.seen <= 45 then
+    return modem.send(COLOSSUS.addr, port, data)
+  end
+  return modem.broadcast(port, data)
+end
+local function netDirect()
+  return COLOSSUS.addr ~= nil and computer.uptime() - COLOSSUS.seen <= 45
+end
+local function noteColossus(remote, pkt)
+  if pkt.from == "colossus" and (pkt.type == "query" or pkt.type == "cmd") then
+    COLOSSUS.addr, COLOSSUS.seen = remote, computer.uptime()
+  end
+end
 local serial    = require("serialization")
 local fs        = require("filesystem")
 
@@ -97,7 +119,7 @@ local function log(msg)
     local now = computer.uptime()
     if msg ~= lastNetMsg or (now - lastNetMsgT) >= 10 then
       lastNetMsg, lastNetMsgT = msg, now
-      pcall(modem.broadcast, PORT, serial.serialize({
+      pcall(netOut, modem, PORT, serial.serialize({
         type="log", id=NODE_ID, ver=1, msg=msg,
       }))
     end
@@ -416,6 +438,11 @@ local function statePacket()
     ver     = 1,
     pver    = PVER,
     plabel  = PLABEL,
+    -- update/comms status for Colossus's NODES tab (2026-12, Claude Opus 5.5)
+    pkg     = "prometheus",
+    box     = computer.address(),
+    direct  = netDirect(),
+    pnext   = (hook and hook.target and hook.target()) or nil,
     scram   = scram,
     smsg    = smsg,
     rxOn    = rxOn,
@@ -481,6 +508,7 @@ local function handleModem(remote, port, data)
   local pkt = deser(data)
   if not pkt then log("RX: bad packet"); return end
   if pkt.id ~= NODE_ID then return end
+  noteColossus(remote, pkt)
   if pkt.type == "query" then
     -- Routine (every ~2s) — handled silently to keep the log useful
     if modem then pcall(modem.send, remote, PORT, statePacket()) end
@@ -530,7 +558,7 @@ while true do
   if now >= nextHello then
     nextHello = now + HELLO_S
     if modem then
-      pcall(modem.broadcast, PORT, ser({
+      pcall(netOut, modem, PORT, ser({
         type  = "hello",
         id    = NODE_ID,
         ntype = "eu_reactor",

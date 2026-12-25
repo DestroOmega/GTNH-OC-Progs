@@ -30,11 +30,11 @@ M.addDevice("inet", "internet", { request = function(url, data, headers)
 end })
 
 -- GPU: remembers every string drawn.
-local drawn = {}
+local drawn, drawnFg, curFg = {}, {}, nil
 M.addDevice("gpu", "gpu", {
   getResolution = function() return 60, 16 end, getDepth = function() return 8 end,
-  setBackground = function() end, setForeground = function() end,
-  fill = function() end, set = function(x, y, s) drawn[#drawn + 1] = s end,
+  setBackground = function() end, setForeground = function(c) curFg = c end,
+  fill = function() end, set = function(x, y, s) drawn[#drawn + 1] = s; drawnFg[s] = curFg end,
 })
 local function screenHas(s)
   for _, d in ipairs(drawn) do if d:find(s, 1, true) then return true end end
@@ -189,6 +189,56 @@ check("ui: gh run ends cleanly", okRun and err == nil)
 check("ui: folder listed", screenHas("Docs/") and screenHas("b.lua"))
 check("ui: file shown", screenHas("local x = 1"))
 check("ui: file saved untouched", saved["/home/b.lua"] == "local x = 1\nreturn x\n")
+
+-- Markdown (2026-12, Claude Opus 5.5): a README is drawn formatted; 'r'
+-- flips to raw and back; 'l' lists links and follows a relative one to
+-- another file in the same repo.
+route("api.github.com/repos/o/m/contents/README.md", 200,
+  '{"name":"README.md","path":"README.md","type":"file","size":90,"download_url":"https://raw.example/m/README.md"}')
+route("raw.example/m/README.md", 200,
+  "# Title\n\nSee [the guide](docs/guide.md) and [top](#title).\n\n## Section\n- item **bold**\n")
+route("api.github.com/repos/o/m/contents/docs/guide.md", 200,
+  '{"name":"guide.md","path":"docs/guide.md","type":"file","size":40,"download_url":"https://raw.example/m/docs/guide.md"}')
+route("raw.example/m/docs/guide.md", 200, "# The Guide\nBack to [readme](../README.md).\n")
+drawn = {}
+keys({ "q" })
+okRun, err = runMimir("gh", "o/m", "README.md")
+check("md: run ends cleanly", okRun and err == nil)
+check("md: heading drawn without its #", screenHas("Title") and not screenHas("# Title"))
+check("md: list bullet and bold markers gone", screenHas("\u{2022} item bold"))
+check("md: link text drawn in link colour", drawnFg["the guide"] == 0x55AAFF)
+drawn = {}
+keys({ "r", "r", "l", ENTER, "q" })
+okRun, err = runMimir("gh", "o/m", "README.md")
+check("md: 'r' shows the raw text", screenHas("## Section") and screenHas("- item **bold**"))
+check("md: 'l' lists the links", screenHas("1. the guide") and screenHas("2. top"))
+check("md: relative link opened the other file", screenHas("The Guide"))
+
+-- Following a #heading link jumps within the page (no error, no new file).
+drawn = {}
+keys({ "l", DOWN, ENTER, "q" })
+okRun, err = runMimir("gh", "o/m", "README.md")
+check("md: anchor link stays on the page", okRun and err == nil and not screenHas("The Guide") and not screenHas("No heading"))
+
+-- A renderer failure (here: forced) falls back to raw text instead of crashing.
+do
+  local mdm = package.loaded["mimir.md"]
+  local real = mdm.render
+  mdm.render = function() error("not enough memory") end
+  drawn = {}
+  keys({ "q" })
+  okRun, err = runMimir("gh", "o/m", "README.md")
+  mdm.render = real
+  check("md: render failure falls back to raw", okRun and err == nil and screenHas("# Title") and screenHas("not enough memory"))
+end
+
+-- markdown=off: raw text by default
+package.loaded["mimir.sources"].cfg.markdown = false
+drawn = {}
+keys({ "q" })
+okRun, err = runMimir("gh", "o/m", "README.md")
+check("md: markdown=off shows raw", okRun and screenHas("# Title"))
+package.loaded["mimir.sources"].cfg.markdown = nil
 
 -- No internet card: polite message, no crash.
 M.devices.inet = nil
